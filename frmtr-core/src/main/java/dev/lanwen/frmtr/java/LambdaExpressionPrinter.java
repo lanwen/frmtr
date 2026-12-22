@@ -190,10 +190,6 @@ final class LambdaExpressionPrinter {
 
     Doc parenthesizedLambdaBreak(LambdaExpr expression) {
         String parameters = lambdaParameters(expression);
-        Optional<String> singleLineBody = sourceShapePolicy.singleLineLambdaBody(expression);
-        if (singleLineBody.isPresent()) {
-            return Doc.text("(" + parameters + " -> " + singleLineBody.orElseThrow() + ")");
-        }
         // Trivial-receiver first-selector attach (gjf/prettier-java). A parenthesized lambda statement whose body
         // is a fan-threshold chain rooted at a TRIVIAL RECEIVER keeps the root (and its already-attached first selector, from
         // {@code chainFanOut}) ANCHORED on the {@code ->} line — {@code (dispatchJob -> orderEvent.validateOrder()}⏎{@code
@@ -228,10 +224,6 @@ final class LambdaExpressionPrinter {
 
     Doc brokenExpressionLambda(LambdaExpr expression) {
         String parameters = lambdaParameters(expression);
-        Optional<String> singleLineBody = sourceShapePolicy.singleLineLambdaBody(expression);
-        if (singleLineBody.isPresent()) {
-            return singleLineLambda(expression, parameters, singleLineBody.orElseThrow());
-        }
         return Doc.concat(
             lambdaParameterHeaders.forHeader(expression, parameters),
             Doc.text(" ->"),
@@ -239,16 +231,8 @@ final class LambdaExpressionPrinter {
         );
     }
 
-    private Doc singleLineLambda(LambdaExpr expression, String parameters, String body) {
-        return Doc.concat(lambdaParameterHeaders.forHeader(expression, parameters), Doc.text(" -> " + body));
-    }
-
     Doc lambdaExpression(LambdaExpr expression) {
         String parameters = lambdaParameters(expression);
-        Optional<String> singleLineBody = sourceShapePolicy.singleLineLambdaBody(expression);
-        if (singleLineBody.isPresent()) {
-            return singleLineLambda(expression, parameters, singleLineBody.orElseThrow());
-        }
         if (expression.getBody().isBlockStmt()) {
             return Doc.concat(
                 lambdaParameterHeaders.forHeader(expression, parameters),

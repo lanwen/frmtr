@@ -154,6 +154,9 @@ jobs:
           test -f "build/distributions/frmtr-${{ needs.validate.outputs.version }}-osx-aarch_64.zip"
           test -f "build/distributions/frmtr-${{ needs.validate.outputs.version }}-windows-x86_64.zip"
 
+      - name: Write GitHub release notes
+        run: python3 .github/scripts/release_automation.py write-release-notes --output build/release-notes.md
+
       - name: Stage release artifacts and validate JReleaser
         env:
           JRELEASER_GITHUB_TOKEN: ${{ steps.app-token.outputs.token }}

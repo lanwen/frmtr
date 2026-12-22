@@ -28,6 +28,8 @@ release:
     releaseName: Release {{tagName}}
     skipTag: true
     skipRelease: false
+    changelog:
+      external: build/release-notes.md
     uploadAssets: ALWAYS
     update:
       enabled: true

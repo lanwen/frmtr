@@ -44,35 +44,31 @@ Explain the user-visible behavior or migration note here.
 <!-- frmtr-changelog-details:end -->
 ```
 
-Only the text between the markers is copied into `CHANGELOG.md`; omit the markers when the title is enough.
+The release generator copies the text between the markers into `CHANGELOG.md`.
+Omit the markers when the title is enough.
 
-Write the details for an end user reading the changelog, not for a reviewer reading the diff:
+For changes to formatted output, put `<!-- frmtr-formatting: local -->` on the first line inside the details block.
+Use `<!-- frmtr-formatting: broad -->` instead when the change is expected to reformat most files in a typical project.
+Marked entries appear under **Formatting changes** in the changelog and on GitHub, and any broad entry adds a warning at the top of the release notes.
 
-- Be concise and concrete about **how the change affects the formatted output**. One or two sentences is usually enough.
-- Do **not** include implementation details, the root cause, or why the old behavior was wrong.
-- Prefer a **minimal before/after snippet** of the visible effect over prose, and put that snippet in a **fenced code
-  block** so the line breaks render — plain lines collapse into one paragraph in Markdown.
+Describe the visible effect in one or two sentences and include a minimal fenced before/after example for each distinct formatting change.
+The following example covers empty enum bodies.
 
-For example, a one-line summary followed by a fenced before/after:
+````markdown
+<!-- frmtr-changelog-details:start -->
+<!-- frmtr-formatting: local -->
+Keep empty enum bodies on a single line.
 
-A line comment at the start of a braceless `else` body now stays indented inside the body instead of moving above `else`.
-
-```java
-// before
-}
-// note
-else doThing();
-
-// after
-} else
-    // note
-    doThing();
+```diff
+-enum State {
+-}
++enum State {}
 ```
+<!-- frmtr-changelog-details:end -->
+````
 
-Avoid a paragraph naming which printer changed or why the old behavior was wrong.
-
-The PR-title workflow rejects duplicate, unclosed, out-of-order marker pairs and Markdown headings inside the details
-(so do not start a line with `#`).
+The PR-title workflow rejects duplicate, unclosed, or out-of-order marker pairs and Markdown headings inside the details.
+Keep implementation details in the rest of the PR description.
 
 ## Release Version Selection
 
@@ -117,6 +113,8 @@ snapshot bump.
 - `release.yml`: runs when `gradle.properties` changes on `main`; if the version is final, it builds native archives,
   publishes GitHub/Maven Central, publishes the Gradle plugin, delegates Homebrew tap publication to the reusable
   `publish-homebrew.yml` workflow, and calls the reusable snapshot PR workflow.
+  JReleaser uses the matching version's section of `CHANGELOG.md` for the GitHub release body.
+  Review the generated notes in the release PR before merging.
 - `publish-homebrew.yml`: reusable workflow (also manually dispatchable) that takes a released `version` input and
   publishes it to the Homebrew tap. `release.yml` calls it after the GitHub/Maven Central and Gradle plugin publishes.
 

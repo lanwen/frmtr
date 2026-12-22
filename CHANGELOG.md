@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Formatting changes
 
-- `fix` fix(core): preserve call argument comments and multiline lambdas ([#662](https://github.com/lanwen/frmtr/pull/662))
+- Preserve call argument comments and multiline lambdas ([#662](https://github.com/lanwen/frmtr/pull/662))
   Wide chained calls preserve comments between arguments.
   Block lambdas in call chains keep their statements on separate lines.
 
@@ -34,7 +34,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ```
 
   For cleanly parsed input, CLI `--verify` and Gradle `frmtrFormat` leave the file untouched and report an error if formatting loses an input comment.
-- `fix` fix(core): stabilize nested chain wrapping and control conditions ([#663](https://github.com/lanwen/frmtr/pull/663))
+- Stabilize nested chain wrapping and control conditions ([#663](https://github.com/lanwen/frmtr/pull/663))
   Long chains in `while`, `do-while`, and `synchronized` can break at a selector, like chains in `if`.
   A first selector with a single nested call can stay beside its receiver while its arguments wrap.
 
@@ -64,9 +64,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ```
 - Adjacent unary signs stay separate so they cannot become an increment or decrement operator. ([#664](https://github.com/lanwen/frmtr/pull/664), [#668](https://github.com/lanwen/frmtr/pull/668))
 
-  ```diff
-  -return () -> + + '\n';
-  +return () -> + +'\n';
+  ```java
+  return () -> + +'\n';
   ```
 
 ### Upgrading

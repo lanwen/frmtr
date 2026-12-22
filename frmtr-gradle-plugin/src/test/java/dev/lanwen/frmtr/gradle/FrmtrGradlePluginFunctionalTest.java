@@ -779,7 +779,7 @@ final class FrmtrGradlePluginFunctionalTest {
     }
 
     @Test
-    void checksAndFormatsMultilineSwitchRulesWhenEnabled() {
+    void checksAndFormatsMultilineSwitchRulesWhenEnabled() throws IOException {
         writeSettings();
         writeBuildFile(
             """
@@ -798,58 +798,24 @@ final class FrmtrGradlePluginFunctionalTest {
                 }
                 """
         );
-        String path = "src/main/java/demo/OrderStatus.java";
-        String original = """
-            package demo;
-            class OrderStatus {
-                String description(int priority) {
-                    return switch (priority) {
-                        case 0 -> "pending";
-                        /* order details */
-                        default -> describe("awaiting confirmation", "customer notification", "warehouse pickup");
-                    };
-                }
-                void notifyCustomer(int priority) {
-                    switch (priority) {
-                        default -> describe("awaiting confirmation", "customer notification", "warehouse pickup");
-                    }
-                }
-                int statusCode(DeliveryStage stage) {
-                    return switch (stage) {
-                        case AWAITING_CUSTOMER_CONFIRMATION, PREPARING_FOR_WAREHOUSE_PICKUP -> 0;
-                        default -> throw new IllegalStateException(describe("unexpected delivery", "dispatch failure", "warehouse pickup"));
-                    };
-                }
-                enum DeliveryStage {
-                    AWAITING_CUSTOMER_CONFIRMATION,
-                    PREPARING_FOR_WAREHOUSE_PICKUP,
-                    READY_FOR_DISPATCH
-                }
-                String describe(String a, String b, String c) { return a + b + c; }
-            }
-            """;
-        write(path, original);
+        Path source = projectDir.resolve("src/main/java/demo/OrderStatus.java");
+        RewriteFixtures.copy("switch-rules/input.java", source);
 
         BuildResult check = gradle("frmtrCheck").buildAndFail();
         assertThat(check.getOutput()).contains("default -> {", "yield describe(");
-        assertThat(read(path)).isEqualTo(original);
+        assertThat(source).hasBinaryContent(RewriteFixtures.read("switch-rules/input.java"));
 
         BuildResult format = gradle("frmtrFormat").build();
         assertThat(format.task(":frmtrJavaFormat").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
-        String formatted = read(path);
-        assertThat(formatted)
-                .contains("case 0 -> \"pending\";", "yield describe(")
-                .contains("PREPARING_FOR_WAREHOUSE_PICKUP -> {", "yield 0;", "throw new IllegalStateException(")
-                .containsOnlyOnce("yield describe(")
-                .containsOnlyOnce("/* order details */")
-                .doesNotContain("yield throw");
+        byte[] expected = RewriteFixtures.read("switch-rules/expected.java");
+        assertThat(source).hasBinaryContent(expected);
         assertThat(gradle("frmtrCheck").build().task(":frmtrJavaCheck").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
         gradle("frmtrFormat").build();
-        assertThat(read(path)).isEqualTo(formatted);
+        assertThat(source).hasBinaryContent(expected);
     }
 
     @Test
-    void appliesBothRewritesAndPreservesFormatterDisabledSource() {
+    void appliesBothRewritesAndPreservesFormatterDisabledSource() throws IOException {
         writeSettings();
         writeBuildFile(
             """
@@ -870,62 +836,17 @@ final class FrmtrGradlePluginFunctionalTest {
                 }
                 """
         );
-        String path = "src/main/java/demo/OrderStatus.java";
-        write(
-            path,
-            """
-                package demo;
-
-                import java.util.function.Supplier;
-
-                class OrderStatus {
-                    Supplier<String> description(int priority) {
-                        return switch (priority) {
-                            case 0 -> () -> "pending";
-                            default -> () -> describe("awaiting confirmation", "customer notification", "warehouse pickup");
-                        };
-                    }
-
-                    // @formatter:off
-                    Supplier<String> raw() {
-                        return () -> describe(
-                            "ready for dispatch", "customer notification",
-                            "store pickup");
-                    }
-                    // @formatter:on
-
-                    String describe(String first, String second, String third) { return first + second + third; }
-                }
-                """
-        );
-
-        write(
-            "src/test/java/demo/OrderStatusTest.java",
-            """
-                package demo;
-
-                class OrderStatusTest {
-                    int statusCode(OrderStatus status) {
-                        return status.description(0).get().length();
-                    }
-                }
-                """
-        );
+        Path source = projectDir.resolve("src/main/java/demo/OrderStatus.java");
+        Path testSource = projectDir.resolve("src/test/java/demo/OrderStatusTest.java");
+        RewriteFixtures.copy("combined-rewrites/input.java", source);
+        RewriteFixtures.copy("combined-rewrites/input-test.java", testSource);
 
         BuildResult formatted = gradle("frmtrFormat").build();
         assertThat(formatted.task(":compileJava")).isNull();
         assertThat(formatted.task(":compileTestJava")).isNull();
 
-        assertThat(read(path)).contains(
-            "case 0 -> () -> \"pending\";",
-            "default -> {",
-            "yield () -> {",
-            "return describe(",
-            """
-                return () -> describe(
-                            "ready for dispatch", "customer notification",
-                            "store pickup");"""
-        );
+        assertThat(source).hasBinaryContent(RewriteFixtures.read("combined-rewrites/expected.java"));
+        assertThat(testSource).hasBinaryContent(RewriteFixtures.read("combined-rewrites/expected-test.java"));
         assertThat(gradle("check").build().task(":frmtrJavaCheck").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
     }
 

@@ -1,0 +1,22 @@
+package demo;
+
+import java.util.function.Supplier;
+
+class OrderStatus {
+    Supplier<String> description(int priority) {
+        return switch (priority) {
+            case 0 -> () -> "pending";
+            default -> () -> describe("awaiting confirmation", "customer notification", "warehouse pickup");
+        };
+    }
+
+    // @formatter:off
+    Supplier<String> raw() {
+        return () -> describe(
+            "ready for dispatch", "customer notification",
+            "store pickup");
+    }
+    // @formatter:on
+
+    String describe(String first, String second, String third) { return first + second + third; }
+}

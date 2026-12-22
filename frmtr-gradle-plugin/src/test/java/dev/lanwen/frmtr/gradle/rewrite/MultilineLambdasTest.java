@@ -2,6 +2,7 @@ package dev.lanwen.frmtr.gradle.rewrite;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.lanwen.frmtr.gradle.RewriteFixtures;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -40,77 +41,30 @@ final class MultilineLambdasTest {
             """
         );
         javaFile = project.resolve("src/main/java/LambdaExample.java");
-        Files.createDirectories(javaFile.getParent());
     }
 
     @Test
     void preservesReturnValuesAndOverloadsAndLeavesShortBodiesAlone() throws IOException {
-        Files.writeString(
-            javaFile.resolveSibling("Delivery.java"),
-            """
-            import java.util.concurrent.Callable;
-
-            class Delivery {
-
-                Delivery(Runnable action) {}
-
-                Delivery(Callable<Boolean> action) {}
-            }
-            """
-        );
-        Files.writeString(
-            javaFile,
-            """
-            import java.util.Queue;
-            import java.util.concurrent.ExecutorService;
-            import java.util.function.Consumer;
-            import java.util.function.Predicate;
-
-            class LambdaExample {
-                void process(Queue<String> queue, ExecutorService executor) {
-                    Consumer<String> record = value -> queue.offer("Recorded for customers who requested automatic delivery of their monthly transaction summary: " + value);
-                    Predicate<String> accept = value -> value.contains(/* exact wording */ "automatic delivery of the monthly transaction summary for their current checking account");
-                    executor.submit(() -> queue.add("Recorded for customers who requested automatic delivery of their monthly transaction summary"));
-                    new Delivery(() -> queue.add("Queued for customers who requested automatic delivery of their monthly transaction summary"));
-                    Predicate<String> shortCheck = value -> value.isBlank();
-                    // @formatter:off
-                    Predicate<String> manualCheck = value -> value
-                        .isBlank();
-                    // @formatter:on
-                }
-            }
-            """
-        );
+        Path delivery = javaFile.resolveSibling("Delivery.java");
+        RewriteFixtures.copy("lambda-overloads/Delivery.java", delivery);
+        RewriteFixtures.copy("lambda-overloads/input.java", javaFile);
 
         gradle("frmtrFormat", "compileJava").build();
 
-        assertThat(Files.readString(javaFile))
-                .contains("record = value -> {\n            queue.offer(")
-                .contains("accept = value -> {\n            return value.contains(")
-                .contains("/* exact wording */")
-                .contains("executor.submit(() -> {\n            return queue.add(")
-                .contains("new Delivery(() -> {\n            return queue.add(")
-                .contains("shortCheck = value -> value.isBlank();")
-                .contains("manualCheck = value -> value\n            .isBlank();");
+        assertThat(javaFile).hasBinaryContent(RewriteFixtures.read("lambda-overloads/expected.java"));
+        assertThat(delivery).hasBinaryContent(RewriteFixtures.read("lambda-overloads/Delivery.java"));
         gradle("frmtrCheck").build();
     }
 
     @Test
     void reportsMissingAttributionWithoutChangingTheFile() throws IOException {
-        String source = """
-            class LambdaExample {
-                void process() {
-                    MissingCallback callback = value -> value.contains("automatic delivery of the monthly transaction summary for their current checking account");
-                }
-            }
-            """;
-        Files.writeString(javaFile, source);
+        RewriteFixtures.copy("lambda-missing-type/input.java", javaFile);
 
         assertThat(gradle("frmtrFormat").buildAndFail().getOutput())
                 .contains("LambdaExample.java")
                 .contains("multiline lambda at line 4")
                 .contains("MissingCallback");
-        assertThat(Files.readString(javaFile)).isEqualTo(source);
+        assertThat(javaFile).hasBinaryContent(RewriteFixtures.read("lambda-missing-type/input.java"));
     }
 
     @Test
@@ -125,22 +79,12 @@ final class MultilineLambdasTest {
             }
             """
         );
-        String source = """
-            import java.util.List;
-            import java.util.function.Predicate;
-
-            class LambdaExample {
-                void process(List<String> labels) {
-                    Predicate<String> accept = value -> labels.getFirst().contains("automatic delivery of the monthly transaction summary for their current checking account");
-                }
-            }
-            """;
-        Files.writeString(javaFile, source);
+        RewriteFixtures.copy("lambda-source-release/input.java", javaFile);
 
         assertThat(gradle("frmtrFormat").buildAndFail().getOutput())
                 .contains("Cannot brace multiline lambda")
                 .contains("getFirst()");
-        assertThat(Files.readString(javaFile)).isEqualTo(source);
+        assertThat(javaFile).hasBinaryContent(RewriteFixtures.read("lambda-source-release/input.java"));
     }
 
     private GradleRunner gradle(String... arguments) {

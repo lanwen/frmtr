@@ -190,7 +190,11 @@ To format this checkout with the current formatter implementation, use the root 
 ./gradlew frmtrSelfFormat
 ```
 
-These tasks run `:frmtr-cli` from the current checkout in a single Gradle invocation. They dogfood the formatter engine, tooling runner, and CLI over this checkout while excluding `frmtr-core/src/test/resources/format`; `frmtrSelfCheck` prints unified diffs for changed files, and `frmtrSelfFormat` uses `--write --verify` so self-formatting refuses rewrites that change the AST or lose a comment. Gradle plugin behavior stays covered by `:frmtr-gradle-plugin` functional tests.
+These tasks run `:frmtr-cli` from the current checkout in a single Gradle invocation.
+They exercise the formatter engine, tooling runner, and CLI over this checkout and exclude the core formatter fixture corpora and the Gradle rewrite fixtures under `frmtr-gradle-plugin/src/test/resources/rewrites`.
+`frmtrSelfCheck` prints unified diffs for changed files.
+`frmtrSelfFormat` uses `--write --verify` so self-formatting refuses rewrites that change the AST or lose a comment.
+TestKit functional tests cover Gradle plugin behavior.
 
 Review the produced Java diff and run tests before committing it; the formatter source contains embedded Java fixtures, so self-formatting can expose formatter bugs rather than producing a purely mechanical style diff.
 

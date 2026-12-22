@@ -54,6 +54,8 @@ public final class FrmtrGradlePlugin implements Plugin<Project> {
         extension.getJava().getIncludes().convention(parentExtension.getJava().getIncludes());
         extension.getJava().getExcludes().convention(parentExtension.getJava().getExcludes());
         extension.getJava().getLineWidth().convention(parentExtension.getJava().getLineWidth());
+        extension.getJava().getKeepArrowExpressionsOnOneLine()
+                .convention(parentExtension.getJava().getKeepArrowExpressionsOnOneLine());
         extension.getJava().getLanguageLevel().convention(parentExtension.getJava().getLanguageLevel());
         extension.getCheck().getPrint().getDiffs().convention(parentExtension.getCheck().getPrint().getDiffs());
     }
@@ -81,6 +83,7 @@ public final class FrmtrGradlePlugin implements Plugin<Project> {
                 task.getIncludes().set(extension.getJava().getIncludes());
                 task.getExcludes().set(extension.getJava().getExcludes());
                 task.getLineWidth().set(extension.getJava().getLineWidth());
+                task.getKeepArrowExpressionsOnOneLine().set(extension.getJava().getKeepArrowExpressionsOnOneLine());
                 task.getJavaLanguageLevel().set(languageLevel);
                 task.getProjectDirectory().set(project.getLayout().getProjectDirectory());
             }
@@ -97,6 +100,7 @@ public final class FrmtrGradlePlugin implements Plugin<Project> {
                 task.getIncludes().set(extension.getJava().getIncludes());
                 task.getExcludes().set(extension.getJava().getExcludes());
                 task.getLineWidth().set(extension.getJava().getLineWidth());
+                task.getKeepArrowExpressionsOnOneLine().set(extension.getJava().getKeepArrowExpressionsOnOneLine());
                 task.getJavaLanguageLevel().set(languageLevel);
                 task.getPrintDiffs().set(extension.getCheck().getPrint().getDiffs());
                 task.getProjectDirectory().set(project.getLayout().getProjectDirectory());

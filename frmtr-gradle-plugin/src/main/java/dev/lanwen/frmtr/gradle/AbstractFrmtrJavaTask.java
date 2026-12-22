@@ -45,6 +45,8 @@ public abstract class AbstractFrmtrJavaTask extends DefaultTask {
 
     private final Property<Integer> lineWidth;
 
+    private final Property<Boolean> keepArrowExpressionsOnOneLine;
+
     private final Property<FormatterOptions.JavaLanguageLevel> javaLanguageLevel;
 
     private final DirectoryProperty projectDirectory;
@@ -55,6 +57,7 @@ public abstract class AbstractFrmtrJavaTask extends DefaultTask {
         this.includes = objects.listProperty(String.class).convention(List.of());
         this.excludes = objects.listProperty(String.class).convention(List.of());
         this.lineWidth = objects.property(Integer.class);
+        this.keepArrowExpressionsOnOneLine = objects.property(Boolean.class).convention(false);
         this.javaLanguageLevel = objects.property(FormatterOptions.JavaLanguageLevel.class)
                 .convention(FormatterOptions.JavaLanguageLevel.LATEST_AVAILABLE);
         this.projectDirectory = objects.directoryProperty();
@@ -84,6 +87,11 @@ public abstract class AbstractFrmtrJavaTask extends DefaultTask {
     }
 
     @Input
+    public Property<Boolean> getKeepArrowExpressionsOnOneLine() {
+        return keepArrowExpressionsOnOneLine;
+    }
+
+    @Input
     public Property<FormatterOptions.JavaLanguageLevel> getJavaLanguageLevel() {
         return javaLanguageLevel;
     }
@@ -94,7 +102,9 @@ public abstract class AbstractFrmtrJavaTask extends DefaultTask {
     }
 
     protected FormatterOptions formatterOptions() {
-        FormatterOptions options = FormatterOptions.defaults().withJavaLanguageLevel(javaLanguageLevel.get());
+        FormatterOptions options = FormatterOptions.defaults()
+                .withJavaLanguageLevel(javaLanguageLevel.get())
+                .withKeepArrowExpressionsOnOneLine(keepArrowExpressionsOnOneLine.get());
         if (lineWidth.isPresent()) {
             options = options.withLineWidth(lineWidth.get());
         }

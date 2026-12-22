@@ -54,7 +54,7 @@ enum SourceShapeException {
     COMMENT_PRESENCE_GATE(
         Stability.FIXPOINT_SAFE,
         "Gates compact reconstruction on comment presence — a correctness gate, not an aesthetic; comments are preserved verbatim.",
-        List.of("hasContainedComments", "hasTrailingLineComment")
+        List.of("hasContainedComments", "hasTrailingLineComment", "singleLineLambdaBody", "singleLineSwitchRuleBody")
     );
 
     /** How stable across formatting passes a read is — the property that decides whether it stays or is retired. */

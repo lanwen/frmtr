@@ -6,6 +6,11 @@ import com.github.javaparser.ast.NodeList;
 import com.github.javaparser.ast.expr.BinaryExpr;
 import com.github.javaparser.ast.expr.EnclosedExpr;
 import com.github.javaparser.ast.expr.Expression;
+import com.github.javaparser.ast.expr.LambdaExpr;
+import com.github.javaparser.ast.expr.ObjectCreationExpr;
+import com.github.javaparser.ast.expr.SwitchExpr;
+import com.github.javaparser.ast.expr.TextBlockLiteralExpr;
+import com.github.javaparser.ast.stmt.ExpressionStmt;
 import com.github.javaparser.ast.stmt.TryStmt;
 import dev.lanwen.frmtr.FormatterOptions;
 import java.util.Optional;
@@ -61,6 +66,40 @@ final class SourceShapePolicy {
         this.compactSource = compactSource;
         this.commentPolicy = commentPolicy;
         this.options = options;
+    }
+
+    Optional<String> singleLineLambdaBody(LambdaExpr lambda) {
+        if (
+            !options.keepArrowExpressionsOnOneLine()
+            || hasContainedComments(lambda)
+            || hasTrailingLineComment(lambda)
+        ) {
+            return Optional.empty();
+        }
+        return lambda.getExpressionBody().flatMap(this::compactArrowExpression);
+    }
+
+    Optional<String> singleLineSwitchRuleBody(ExpressionStmt statement) {
+        if (!options.keepArrowExpressionsOnOneLine() || hasContainedComments(statement)) {
+            return Optional.empty();
+        }
+        return compactArrowExpression(statement.getExpression());
+    }
+
+    private Optional<String> compactArrowExpression(Expression expression) {
+        if (
+            expression.stream().anyMatch(node ->
+                node.getParsed() != Node.Parsedness.PARSED
+                    || node instanceof TextBlockLiteralExpr
+                    || node instanceof LambdaExpr
+                    || node instanceof SwitchExpr
+                    || (node instanceof ObjectCreationExpr creation && creation.getAnonymousClassBody().isPresent())
+            )
+            || hasContainedComments(expression)
+        ) {
+            return Optional.empty();
+        }
+        return Optional.of(compactSource.compactFlat(expression));
     }
 
     /**

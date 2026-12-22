@@ -21,6 +21,7 @@ final class FixtureOptionsProperties {
         "preserve-raw-trailing-whitespace",
         "require-pragma",
         "lambda-arrow-parens",
+        "keep-arrow-expressions-on-one-line",
         "binary-operator-position",
         "parse-error-behavior",
         "java-language-level"
@@ -90,6 +91,11 @@ final class FixtureOptionsProperties {
         if (properties.containsKey("lambda-arrow-parens")) {
             options = options.withLambdaArrowParens(
                 enumOption(optionsFile, properties, "lambda-arrow-parens", FormatterOptions.LambdaArrowParens.class)
+            );
+        }
+        if (properties.containsKey("keep-arrow-expressions-on-one-line")) {
+            options = options.withKeepArrowExpressionsOnOneLine(
+                booleanOption(optionsFile, properties, "keep-arrow-expressions-on-one-line")
             );
         }
         if (properties.containsKey("binary-operator-position")) {

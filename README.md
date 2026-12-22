@@ -375,6 +375,11 @@ all-or-nothing behavior that aborts as soon as JavaParser reports any parse prob
 The formatter-wide default line width is 120 columns. Use `--line-width` in the CLI or
 `frmtr { java { lineWidth = ... } }` in Gradle to override it.
 
+Use `--keep-arrow-expressions-on-one-line` in the CLI or `frmtr { java { keepArrowExpressionsOnOneLine = true } }` in Gradle to keep eligible switch rule and lambda expression bodies on one line even when they exceed the target width.
+The Java API exposes `FormatterOptions.withKeepArrowExpressionsOnOneLine(true)`.
+The option is off by default and supports Checkstyle's `NeedBraces` with `allowSingleLineStatement`.
+Bodies containing comments, text blocks, nested lambdas, switch expressions, or anonymous classes use the usual layout.
+
 The formatter-wide default indentation is four spaces. Use `--indent-width` in the CLI to choose a different number of
 spaces per indentation level.
 

@@ -9,6 +9,7 @@ plugins {
 dependencies {
     implementation(project(":frmtr-core"))
     implementation(project(":frmtr-tooling"))
+    compileOnly(libs.rewrite.java)
     testImplementation(gradleTestKit())
 }
 
@@ -29,5 +30,13 @@ gradlePlugin {
                 }
             }
         }
+    }
+}
+
+tasks.processResources {
+    val rewriteVersion = libs.versions.openrewrite.get()
+    inputs.property("rewriteVersion", rewriteVersion)
+    filesMatching("frmtr-rewrite.properties") {
+        expand("rewriteVersion" to rewriteVersion)
     }
 }

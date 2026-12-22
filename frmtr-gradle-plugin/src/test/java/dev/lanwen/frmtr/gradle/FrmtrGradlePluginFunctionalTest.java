@@ -778,6 +778,157 @@ final class FrmtrGradlePluginFunctionalTest {
         assertThat(read("src/main/java/demo/SwitchDemo.java")).contains("yield new Created(cmd.id());");
     }
 
+    @Test
+    void checksAndFormatsMultilineSwitchRulesWhenEnabled() {
+        writeSettings();
+        writeBuildFile(
+            """
+                plugins {
+                    java
+                    id("dev.lanwen.frmtr")
+                }
+
+                repositories { mavenCentral() }
+
+                frmtr {
+                    java {
+                        lineWidth.set(70)
+                        rewrites { braceMultilineSwitchRules() }
+                    }
+                }
+                """
+        );
+        String path = "src/main/java/demo/OrderStatus.java";
+        String original = """
+            package demo;
+            class OrderStatus {
+                String description(int priority) {
+                    return switch (priority) {
+                        case 0 -> "pending";
+                        /* order details */
+                        default -> describe("awaiting confirmation", "customer notification", "warehouse pickup");
+                    };
+                }
+                void notifyCustomer(int priority) {
+                    switch (priority) {
+                        default -> describe("awaiting confirmation", "customer notification", "warehouse pickup");
+                    }
+                }
+                int statusCode(DeliveryStage stage) {
+                    return switch (stage) {
+                        case AWAITING_CUSTOMER_CONFIRMATION, PREPARING_FOR_WAREHOUSE_PICKUP -> 0;
+                        default -> throw new IllegalStateException(describe("unexpected delivery", "dispatch failure", "warehouse pickup"));
+                    };
+                }
+                enum DeliveryStage {
+                    AWAITING_CUSTOMER_CONFIRMATION,
+                    PREPARING_FOR_WAREHOUSE_PICKUP,
+                    READY_FOR_DISPATCH
+                }
+                String describe(String a, String b, String c) { return a + b + c; }
+            }
+            """;
+        write(path, original);
+
+        BuildResult check = gradle("frmtrCheck").buildAndFail();
+        assertThat(check.getOutput()).contains("default -> {", "yield describe(");
+        assertThat(read(path)).isEqualTo(original);
+
+        BuildResult format = gradle("frmtrFormat").build();
+        assertThat(format.task(":frmtrJavaFormat").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
+        String formatted = read(path);
+        assertThat(formatted)
+                .contains("case 0 -> \"pending\";", "yield describe(")
+                .contains("PREPARING_FOR_WAREHOUSE_PICKUP -> {", "yield 0;", "throw new IllegalStateException(")
+                .containsOnlyOnce("yield describe(")
+                .containsOnlyOnce("/* order details */")
+                .doesNotContain("yield throw");
+        assertThat(gradle("frmtrCheck").build().task(":frmtrJavaCheck").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
+        gradle("frmtrFormat").build();
+        assertThat(read(path)).isEqualTo(formatted);
+    }
+
+    @Test
+    void appliesBothRewritesAndPreservesFormatterDisabledSource() {
+        writeSettings();
+        writeBuildFile(
+            """
+                plugins {
+                    java
+                    id("dev.lanwen.frmtr")
+                }
+                repositories { mavenCentral() }
+                tasks.test { failOnNoDiscoveredTests.set(false) }
+                frmtr {
+                    java {
+                        lineWidth.set(70)
+                        rewrites {
+                            braceMultilineSwitchRules()
+                            braceMultilineLambdas()
+                        }
+                    }
+                }
+                """
+        );
+        String path = "src/main/java/demo/OrderStatus.java";
+        write(
+            path,
+            """
+                package demo;
+
+                import java.util.function.Supplier;
+
+                class OrderStatus {
+                    Supplier<String> description(int priority) {
+                        return switch (priority) {
+                            case 0 -> () -> "pending";
+                            default -> () -> describe("awaiting confirmation", "customer notification", "warehouse pickup");
+                        };
+                    }
+
+                    // @formatter:off
+                    Supplier<String> raw() {
+                        return () -> describe(
+                            "ready for dispatch", "customer notification",
+                            "store pickup");
+                    }
+                    // @formatter:on
+
+                    String describe(String first, String second, String third) { return first + second + third; }
+                }
+                """
+        );
+
+        write(
+            "src/test/java/demo/OrderStatusTest.java",
+            """
+                package demo;
+
+                class OrderStatusTest {
+                    int statusCode(OrderStatus status) {
+                        return status.description(0).get().length();
+                    }
+                }
+                """
+        );
+
+        BuildResult formatted = gradle("frmtrFormat").build();
+        assertThat(formatted.task(":compileJava")).isNull();
+        assertThat(formatted.task(":compileTestJava")).isNull();
+
+        assertThat(read(path)).contains(
+            "case 0 -> () -> \"pending\";",
+            "default -> {",
+            "yield () -> {",
+            "return describe(",
+            """
+                return () -> describe(
+                            "ready for dispatch", "customer notification",
+                            "store pickup");"""
+        );
+        assertThat(gradle("check").build().task(":frmtrJavaCheck").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
+    }
+
     private GradleRunner gradle(String... arguments) {
         return GradleRunner.create()
                 .withProjectDir(projectDir.toFile())

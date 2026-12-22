@@ -2,7 +2,6 @@ package dev.lanwen.frmtr.gradle;
 
 import dev.lanwen.frmtr.tooling.FormatFileResult;
 import dev.lanwen.frmtr.tooling.FormatRunResult;
-import dev.lanwen.frmtr.tooling.FormatterRunner;
 import java.nio.file.Path;
 import java.util.List;
 import javax.inject.Inject;
@@ -40,15 +39,9 @@ public abstract class FrmtrJavaCheckTask extends AbstractFrmtrJavaTask {
     @TaskAction
     public void checkFormatting(InputChanges inputChanges) {
         clearMarker(getSuccessMarker());
-        List<Path> files = selectedFiles(inputChanges);
+        List<Path> files = getBraceLambdas().get() ? selectedFiles() : selectedFiles(inputChanges);
         logSelectedFiles("check", inputChanges, files);
-        FormatRunResult run = FormatterRunner.check(
-            displayRoot(),
-            files,
-            formatterOptions(),
-            printDiffs.get(),
-            GradleProgressLogger.forCheck(getLogger())
-        );
+        FormatRunResult run = runFormatter(files, false, printDiffs.get(), GradleProgressLogger.forCheck(getLogger()));
         run.changedResults().forEach(this::printChanged);
         printFailures(run);
 

@@ -481,6 +481,13 @@ rewrite sources in place.
 For cleanly parsed input, the Java format task uses verified formatting and refuses to write a file when its output changes the AST or loses a comment.
 Parser level is a semantic DSL value mapped into `FormatterOptions.JavaLanguageLevel`.
 
+Java rewrites are opt-in through the Gradle DSL and use an isolated OpenRewrite parser resolved only for enabled tasks.
+The core and CLI classpaths have no OpenRewrite dependencies.
+The tooling runner supplies each worker's formatter session and source path to the same in-memory callback for check and format.
+The callback verifies the initial layout, inserts braces at parsed source boundaries, verifies the final layout and comment preservation, and tests stability before returning a result.
+Lambda attribution uses the Java source set's compiler classpath and source roots to verify target types and selected overloads.
+Gradle tracks rewrite flags, parser dependencies, and lambda attribution inputs, and rechecks the selected source sets when lambda inputs change.
+
 ## Native Binary
 
 Native-image support is split so JVM runtime classpaths stay clean: `:frmtr-cli` owns the executable entrypoint and

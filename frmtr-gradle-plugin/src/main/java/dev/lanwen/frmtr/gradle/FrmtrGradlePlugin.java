@@ -3,7 +3,9 @@ package dev.lanwen.frmtr.gradle;
 import dev.lanwen.frmtr.FormatterOptions;
 import java.io.File;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -17,6 +19,7 @@ import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.TaskProvider;
+import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.language.base.plugins.LifecycleBasePlugin;
 
 public final class FrmtrGradlePlugin implements Plugin<Project> {
@@ -55,7 +58,18 @@ public final class FrmtrGradlePlugin implements Plugin<Project> {
         extension.getJava().getExcludes().convention(parentExtension.getJava().getExcludes());
         extension.getJava().getLineWidth().convention(parentExtension.getJava().getLineWidth());
         extension.getJava().getLanguageLevel().convention(parentExtension.getJava().getLanguageLevel());
-        extension.getCheck().getPrint().getDiffs().convention(parentExtension.getCheck().getPrint().getDiffs());
+        extension.getJava()
+                .getRewrites()
+                .getSwitchRulesEnabled()
+                .convention(parentExtension.getJava().getRewrites().getSwitchRulesEnabled());
+        extension.getJava()
+                .getRewrites()
+                .getLambdasEnabled()
+                .convention(parentExtension.getJava().getRewrites().getLambdasEnabled());
+        extension.getCheck()
+                .getPrint()
+                .getDiffs()
+                .convention(parentExtension.getCheck().getPrint().getDiffs());
     }
 
     private static void configureJava(
@@ -70,39 +84,75 @@ public final class FrmtrGradlePlugin implements Plugin<Project> {
                 .getLanguageLevel()
                 .map(configured -> resolveJavaLanguageLevel(configured, java));
 
-        TaskProvider<FrmtrJavaFormatTask> javaFormat = project.getTasks().register(
-            "frmtrJavaFormat",
-            FrmtrJavaFormatTask.class,
-            task -> {
-                task.setGroup("formatting");
-                task.setDescription("Formats Java source files with frmtr.");
-                task.onlyIf("frmtr is enabled", ignored -> extension.getEnabled().get());
-                task.getSourceFiles().from(sourceFiles);
-                task.getIncludes().set(extension.getJava().getIncludes());
-                task.getExcludes().set(extension.getJava().getExcludes());
-                task.getLineWidth().set(extension.getJava().getLineWidth());
-                task.getJavaLanguageLevel().set(languageLevel);
-                task.getProjectDirectory().set(project.getLayout().getProjectDirectory());
+        FrmtrJavaRewrites rewrites = extension.getJava().getRewrites();
+        Provider<List<File>> rewriteLibraries = project.provider(() -> {
+            if (
+                !extension.getEnabled().get()
+                || !(rewrites.getSwitchRulesEnabled().get() || rewrites.getLambdasEnabled().get())
+            ) {
+                return List.of();
             }
+            return List.copyOf(
+                project.getConfigurations()
+                        .detachedConfiguration(project.getDependencies().create(RewriteRuntime.parserDependency()))
+                        .getFiles()
+            );
+        });
+        Provider<List<RewriteSourceSet>> rewriteSourceSets = project.provider(
+            () ->
+                extension.getEnabled().get() && rewrites.getLambdasEnabled().get()
+                    ? rewriteSourceSets(project, java, extension)
+                    : List.of()
         );
+        Provider<List<Object>> attributionInputs = project.provider(() -> {
+            List<Object> inputs = new ArrayList<>();
+            if (extension.getEnabled().get() && rewrites.getLambdasEnabled().get()) {
+                for (SourceSet sourceSet : java.getSourceSets()) {
+                    inputs.add(sourceSet.getAllJava());
+                    inputs.add(javaCompile(project, sourceSet).getClasspath());
+                }
+            }
+            return inputs;
+        });
 
-        TaskProvider<FrmtrJavaCheckTask> javaCheck = project.getTasks().register(
-            "frmtrJavaCheck",
-            FrmtrJavaCheckTask.class,
-            task -> {
-                task.setGroup(LifecycleBasePlugin.VERIFICATION_GROUP);
-                task.setDescription("Checks Java source files are formatted with frmtr.");
-                task.onlyIf("frmtr is enabled", ignored -> extension.getEnabled().get());
-                task.getSourceFiles().from(sourceFiles);
-                task.getIncludes().set(extension.getJava().getIncludes());
-                task.getExcludes().set(extension.getJava().getExcludes());
-                task.getLineWidth().set(extension.getJava().getLineWidth());
-                task.getJavaLanguageLevel().set(languageLevel);
-                task.getPrintDiffs().set(extension.getCheck().getPrint().getDiffs());
-                task.getProjectDirectory().set(project.getLayout().getProjectDirectory());
-                task.getSuccessMarker().set(project.getLayout().getBuildDirectory().file("frmtr/java-check.success"));
-            }
-        );
+        TaskProvider<FrmtrJavaFormatTask> javaFormat = project.getTasks()
+                .register("frmtrJavaFormat", FrmtrJavaFormatTask.class, task -> {
+                    task.setGroup("formatting");
+                    task.setDescription("Formats Java source files with frmtr.");
+                    task.onlyIf("frmtr is enabled", ignored -> extension.getEnabled().get());
+                    task.getSourceFiles().from(sourceFiles);
+                    task.getBraceSwitchRules().set(rewrites.getSwitchRulesEnabled());
+                    task.getBraceLambdas().set(rewrites.getLambdasEnabled());
+                    task.getRewriteLibraries().from(rewriteLibraries);
+                    task.getRewriteSourceSets().set(rewriteSourceSets);
+                    task.mustRunAfter(attributionInputs);
+                    task.getIncludes().set(extension.getJava().getIncludes());
+                    task.getExcludes().set(extension.getJava().getExcludes());
+                    task.getLineWidth().set(extension.getJava().getLineWidth());
+                    task.getJavaLanguageLevel().set(languageLevel);
+                    task.getProjectDirectory().set(project.getLayout().getProjectDirectory());
+                });
+
+        TaskProvider<FrmtrJavaCheckTask> javaCheck = project.getTasks()
+                .register("frmtrJavaCheck", FrmtrJavaCheckTask.class, task -> {
+                    task.setGroup(LifecycleBasePlugin.VERIFICATION_GROUP);
+                    task.setDescription("Checks Java source files are formatted with frmtr.");
+                    task.onlyIf("frmtr is enabled", ignored -> extension.getEnabled().get());
+                    task.getSourceFiles().from(sourceFiles);
+                    task.getBraceSwitchRules().set(rewrites.getSwitchRulesEnabled());
+                    task.getBraceLambdas().set(rewrites.getLambdasEnabled());
+                    task.getRewriteLibraries().from(rewriteLibraries);
+                    task.getRewriteSourceSets().set(rewriteSourceSets);
+                    task.mustRunAfter(attributionInputs);
+                    task.getIncludes().set(extension.getJava().getIncludes());
+                    task.getExcludes().set(extension.getJava().getExcludes());
+                    task.getLineWidth().set(extension.getJava().getLineWidth());
+                    task.getJavaLanguageLevel().set(languageLevel);
+                    task.getPrintDiffs().set(extension.getCheck().getPrint().getDiffs());
+                    task.getProjectDirectory().set(project.getLayout().getProjectDirectory());
+                    task.getSuccessMarker()
+                            .set(project.getLayout().getBuildDirectory().file("frmtr/java-check.success"));
+                });
 
         format.configure(task -> task.dependsOn(javaFormat));
         check.configure(task -> task.dependsOn(javaCheck));
@@ -122,13 +172,8 @@ public final class FrmtrGradlePlugin implements Plugin<Project> {
         List<String> includes = extension.getJava().getIncludes().get();
         List<String> excludes = extension.getJava().getExcludes().get();
         for (SourceSet sourceSet : java.getSourceSets()) {
-            FileTree tree = sourceSet.getAllJava().matching(spec -> {
-                if (!includes.isEmpty()) {
-                    spec.include(includes);
-                }
-                spec.exclude(excludes);
-            });
-            tree.getFiles()
+            selectedJava(sourceSet, includes, excludes)
+                    .getFiles()
                     .stream()
                     .filter(File::isFile)
                     .filter(file -> !file.toPath().toAbsolutePath().normalize().startsWith(buildRoot))
@@ -136,6 +181,72 @@ public final class FrmtrGradlePlugin implements Plugin<Project> {
                     .forEach(files::add);
         }
         return List.copyOf(files);
+    }
+
+    private static FileTree selectedJava(SourceSet sourceSet, List<String> includes, List<String> excludes) {
+        return sourceSet.getAllJava().matching(spec -> {
+            if (!includes.isEmpty()) {
+                spec.include(includes);
+            }
+            spec.exclude(excludes);
+        });
+    }
+
+    private static List<RewriteSourceSet> rewriteSourceSets(
+            Project project,
+            JavaPluginExtension java,
+            FrmtrExtension extension
+    ) {
+        List<RewriteSourceSet> contexts = new ArrayList<>();
+        for (SourceSet sourceSet : java.getSourceSets()) {
+            Set<File> sources = selectedJava(
+                sourceSet,
+                extension.getJava().getIncludes().get(),
+                extension.getJava().getExcludes().get()
+            ).getFiles();
+            if (sources.isEmpty()) {
+                continue;
+            }
+
+            JavaCompile compile = javaCompile(project, sourceSet);
+            // Resolve files without carrying compile or source generation tasks into formatting.
+            Set<File> classpath = compile.getClasspath().getFiles();
+            Set<File> sourceDirectories = new LinkedHashSet<>(sourceSet.getAllJava().getSrcDirs());
+            for (SourceSet other : java.getSourceSets()) {
+                if (
+                    other != sourceSet
+                    && other.getOutput().getClassesDirs().getFiles().stream().anyMatch(classpath::contains)
+                ) {
+                    sourceDirectories.addAll(other.getAllJava().getSrcDirs());
+                }
+            }
+            List<File> dependencySources = sourceDirectories.stream()
+                    .flatMap(directory -> project.fileTree(directory)
+                            .matching(spec -> spec.include("**/*.java"))
+                            .getFiles()
+                            .stream()
+                    )
+                    .toList();
+            int release = compile.getOptions()
+                    .getRelease()
+                    .orElse(
+                        compile.getJavaCompiler().map(compiler -> compiler.getMetadata().getLanguageVersion().asInt())
+                    )
+                    .get();
+            contexts.add(new RewriteSourceSet(
+                sourceSet.getName(),
+                sources,
+                List.copyOf(classpath),
+                List.copyOf(sourceDirectories),
+                dependencySources,
+                release
+            ));
+        }
+        return List.copyOf(contexts);
+    }
+
+    private static JavaCompile javaCompile(Project project, SourceSet sourceSet) {
+        return project.getTasks().named(sourceSet.getCompileJavaTaskName(), JavaCompile.class).get();
     }
 
     private static String displayPath(Path projectRoot, File file) {

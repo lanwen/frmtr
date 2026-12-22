@@ -4,6 +4,8 @@ from __future__ import annotations
 import contextlib
 import io
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,11 +14,11 @@ from unittest import mock
 import release_automation
 
 
-def pr_entry(number: int, title: str) -> release_automation.PullRequestEntry:
+def pr_entry(number: int, title: str, body: str = "") -> release_automation.PullRequestEntry:
     return release_automation.PullRequestEntry(
         number,
         title,
-        "",
+        body,
         f"https://example.invalid/pull/{number}",
         "contributor",
         (),
@@ -101,6 +103,77 @@ class PrepareReleaseTest(unittest.TestCase):
                 (workspace / "README.md").read_text(),
             )
             self.assertIn("Current snapshot: `0.1.1-SNAPSHOT`", (workspace / "README.md").read_text())
+
+
+class ReleaseNotesTest(unittest.TestCase):
+    def test_formatting_examples_and_warning_precede_other_changes(self) -> None:
+        entries = [
+            pr_entry(1, "docs: explain exclusions", """
+<!-- frmtr-changelog-details:start -->
+Exclusions also apply to generated sources.
+<!-- frmtr-changelog-details:end -->
+"""),
+            pr_entry(2, "fix(core): keep the first stream call with its receiver", """
+<!-- frmtr-changelog-details:start -->
+<!-- frmtr-formatting: broad -->
+Keep the first stream call on its receiver.
+
+```diff
+-items
+-    .stream()
++items.stream()
+```
+<!-- frmtr-changelog-details:end -->
+""".replace("\n", "\r\n")),
+            pr_entry(3, "fix(core): keep empty enum bodies compact", """
+<!-- frmtr-changelog-details:start -->
+<!-- frmtr-formatting: local -->
+```diff
+-enum State {
+-}
++enum State {}
+```
+<!-- frmtr-changelog-details:end -->
+"""),
+        ]
+
+        notes = release_automation.release_notes("0.3.1", entries)
+        warning = notes.index("This release is expected to reformat most files")
+        formatting = notes.index("### Formatting changes")
+        other = notes.index("### Other merged pull requests")
+
+        self.assertLess(warning, formatting)
+        self.assertLess(formatting, other)
+        self.assertIn("  ```diff\n  -items\n  -    .stream()\n  +items.stream()\n  ```", notes[formatting:other])
+        self.assertIn("+enum State {}", notes[formatting:other])
+        self.assertIn("Exclusions also apply to generated sources.", notes[other:])
+        self.assertNotIn("frmtr-formatting", notes)
+
+        local_notes = release_automation.release_notes("0.3.1", entries[-1:])
+        self.assertIn("+enum State {}", local_notes)
+        self.assertNotIn("expected to reformat most files", local_notes)
+        docs_notes = release_automation.release_notes("0.3.1", entries[:1])
+        self.assertIn("### Formatting changes\n\nNo formatting changes are documented for this release.", docs_notes)
+
+    def test_release_notes_command_exports_only_the_selected_version(self) -> None:
+        script = Path(release_automation.__file__).resolve()
+        with tempfile.TemporaryDirectory() as directory:
+            workspace = Path(directory)
+            (workspace / "gradle.properties").write_text("version=0.3.1\n")
+            body = "### Formatting changes\n\nA short example.\n"
+            (workspace / "CHANGELOG.md").write_text(
+                "# Changelog\n\n"
+                "## [Unreleased]\n\nFuture notes\n\n"
+                "## [0.4.0] - 2027-01-02\n\nNewer notes\n\n"
+                "## [0.3.1] - 2027-01-01\n\n" + body + "\n"
+                "[Unreleased]: https://example.invalid/compare/v0.4.0...main\n"
+                "[0.3.1]: https://example.invalid/releases/tag/v0.3.1\n"
+            )
+            subprocess.run(
+                [sys.executable, str(script), "write-release-notes", "--output", "build/release-notes.md"],
+                cwd=workspace, check=True, capture_output=True, text=True,
+            )
+            self.assertEqual(body, (workspace / "build/release-notes.md").read_text())
 
 
 class PrepareSnapshotTargetTest(unittest.TestCase):

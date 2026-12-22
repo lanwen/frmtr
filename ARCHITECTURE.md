@@ -113,6 +113,7 @@ same version, Git SHA, and build timestamp.
   through a separate `jreleaser-brew.yml` so the tap job validates only release/packaging metadata, not Central deploy
   or signing secrets. Release preparation keeps the Gradle version, README plugin snippets, and site version property
   in sync with the published coordinate.
+  The publish workflow gives JReleaser the matching version's section of `CHANGELOG.md` as the GitHub release body.
 
 ## Package Layout
 

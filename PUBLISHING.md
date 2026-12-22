@@ -138,11 +138,13 @@ config so the brew job does not need Maven or GPG secrets.
 
 Run release commands from the main checkout on `main`; JReleaser expects normal Git metadata and a GitHub `origin`.
 
-Set a non-`-SNAPSHOT` root version in `gradle.properties`, then dry-run locally:
+Set a release version in `gradle.properties` with a matching section in `CHANGELOG.md`.
+Run the local dry run with the following commands.
 
 ```bash
 ./gradlew clean stageCentralRelease
 ./gradlew :frmtr-cli:nativeDistributionZip
+python3 .github/scripts/release_automation.py write-release-notes --output build/release-notes.md
 op run --env-file ./publishing/.env.release -- ./gradlew jreleaserConfig --dryrun --select-current-platform
 op run --env-file ./publishing/.env.release -- ./gradlew jreleaserFullRelease --dryrun --select-current-platform
 op run --env-file ./publishing/.env.gradle -- ./gradlew :frmtr-gradle-plugin:publishPlugins --validate-only
@@ -156,6 +158,7 @@ GitHub release fallbacks also need `JRELEASER_GITHUB_TOKEN`, while GitHub Action
 Publish the release by merging the generated `release` PR. The local fallback is:
 
 ```bash
+python3 .github/scripts/release_automation.py write-release-notes --output build/release-notes.md
 op run --env-file ./publishing/.env.release -- ./gradlew stageCentralRelease jreleaserFullRelease
 ```
 

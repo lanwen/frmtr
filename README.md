@@ -194,6 +194,20 @@ These tasks run `:frmtr-cli` from the current checkout in a single Gradle invoca
 
 Review the produced Java diff and run tests before committing it; the formatter source contains embedded Java fixtures, so self-formatting can expose formatter bugs rather than producing a purely mechanical style diff.
 
+## Upgrading
+
+Review the release's formatting changes in the [changelog](CHANGELOG.md) before updating the frmtr version.
+After updating, run `./gradlew frmtrCheck --continue` from the root to see affected files across all participating modules.
+Run `./gradlew frmtrFormat` and commit only the formatting changes in a separate commit.
+
+Add the full hash of the formatting commit to `.git-blame-ignore-revs` in the repository root, one hash per line, and commit that file separately.
+GitHub uses this file automatically.
+Set the local `git blame` configuration with this command.
+
+```bash
+git config blame.ignoreRevsFile .git-blame-ignore-revs
+```
+
 ## Site
 
 The onboarding site is a JBake static site under `site/src/jbake`.

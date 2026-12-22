@@ -14,6 +14,8 @@ from pathlib import Path
 
 DETAILS_START = "<!-- frmtr-changelog-details:start -->"
 DETAILS_END = "<!-- frmtr-changelog-details:end -->"
+LOCAL_FORMATTING = "<!-- frmtr-formatting: local -->"
+BROAD_FORMATTING = "<!-- frmtr-formatting: broad -->"
 ALLOWED_TYPES = {
     "build",
     "chore",
@@ -351,14 +353,13 @@ def extract_details(body: str) -> str:
         return ""
     start = body.index(DETAILS_START) + len(DETAILS_START)
     end = body.index(DETAILS_END, start)
-    return body[start:end].strip()
+    return body[start:end].replace("\r\n", "\n").strip()
 
 
-def changelog_entry(entry: PullRequestEntry) -> str:
+def changelog_entry(entry: PullRequestEntry, details: str) -> str:
     semantic = entry.semantic
     prefix = semantic.type if semantic else "change"
     text = f"- `{prefix}` {entry.title} ([#{entry.number}]({entry.url}))"
-    details = extract_details(entry.body)
     if details:
         indented = "\n".join(f"  {line}" if line else "" for line in details.splitlines())
         text = f"{text}\n{indented}"
@@ -373,9 +374,42 @@ def requires_higher_snapshot_target(entry: PullRequestEntry) -> bool:
 
 def release_notes(version: str, entries: list[PullRequestEntry]) -> str:
     today = dt.date.today().isoformat()
-    lines = [f"## [{version}] - {today}", "", "### Merged Pull Requests", ""]
-    lines.extend(changelog_entry(entry) for entry in entries)
-    return "\n".join(lines).rstrip() + "\n"
+    formatting: list[str] = []
+    other: list[str] = []
+    broad_impact = False
+    for entry in entries:
+        details = extract_details(entry.body)
+        impact, _, formatting_details = details.partition("\n")
+        if impact in (LOCAL_FORMATTING, BROAD_FORMATTING):
+            broad_impact = broad_impact or impact == BROAD_FORMATTING
+            formatting.append(changelog_entry(entry, formatting_details.strip()))
+        else:
+            other.append(changelog_entry(entry, details))
+
+    lines = [f"## [{version}] - {today}", ""]
+    if broad_impact:
+        lines.extend(["**This release is expected to reformat most files in a typical project.**", ""])
+    lines.extend(["### Formatting changes", "", *formatting])
+    if not formatting:
+        lines.append("No formatting changes are documented for this release.")
+    if other:
+        lines.extend(["", "### Other merged pull requests", "", *other])
+    return "\n".join(lines) + "\n"
+
+
+def write_release_notes(args: argparse.Namespace) -> int:
+    version = read_version()
+    changelog = Path("CHANGELOG.md").read_text()
+    heading = re.compile(rf"^## \[{re.escape(version)}\](?: - \d{{4}}-\d{{2}}-\d{{2}})?$", re.MULTILINE)
+    match = heading.search(changelog)
+    if not match:
+        raise ValueError(f"CHANGELOG.md has no section for version {version}")
+    remainder = changelog[match.end():]
+    body = re.split(r"^## \[|^\[Unreleased\]:", remainder, maxsplit=1, flags=re.MULTILINE)[0].strip()
+    output = Path(args.output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(body + "\n")
+    return 0
 
 
 def update_changelog(version: str, entries: list[PullRequestEntry]) -> None:
@@ -586,6 +620,10 @@ def main() -> int:
     release = subparsers.add_parser("prepare-release")
     release.add_argument("--body-file", default="")
     release.set_defaults(func=prepare_release)
+
+    notes = subparsers.add_parser("write-release-notes")
+    notes.add_argument("--output", required=True)
+    notes.set_defaults(func=write_release_notes)
 
     snapshot = subparsers.add_parser("prepare-snapshot")
     snapshot.add_argument("--release-version", default="")

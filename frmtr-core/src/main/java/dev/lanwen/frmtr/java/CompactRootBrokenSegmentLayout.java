@@ -277,6 +277,14 @@ final class CompactRootBrokenSegmentLayout {
         if (!compactRootFirstLineFits(root, callPrefix, call.getArguments(), lineWidth, layout)) {
             return Optional.empty();
         }
+        if (call.getArguments().size() > 1) {
+            Optional<Doc> commentedArguments = calls.commentedArgumentList(callPrefix, call);
+            if (commentedArguments.isPresent()) {
+                return argumentLeadingComment == Doc.EMPTY
+                    ? commentedArguments.map(doc -> Doc.followedBy(doc, finalSegmentSuffix.doc()))
+                    : Optional.empty();
+            }
+        }
         Optional<Doc> huggableLambda =
             huggableBlockLambdaArguments.apply(callPrefix, call.getArguments());
         if (huggableLambda.isPresent()) {

@@ -382,6 +382,8 @@ Correctness is enforced by side-checks that never alter normal output:
 - **AST-equivalence verify** re-parses the formatted output and asserts it is structurally equivalent to the input
   (modulo comments, whitespace, and the deliberate import reorder). It runs across the whole `frmtr-core` test suite,
   and `formatVerified(...)` exposes it as a fail-closed safety valve.
+  Verified formatting also rejects missing comment tokens after normalizing their indentation and block delimiters.
+  Verification is skipped for partially parsed input.
 - **`CommentPresenceDiagnosticTest`** is the durable "no comment dropped" gate — it compares the comment-token multiset
   of input vs. output over every fixture and perturbation, catching drops that AST-equivalence (which ignores comments)
   cannot.
@@ -467,7 +469,9 @@ project only — no recursive application or root aggregation. Multi-project run
 behavior (`--continue` lets modules report independently). When the Java plugin is present, Java formatting is enabled
 by convention over one canonical file collection (source sets plus filters, build dir excluded, no implicit dependency
 on source-generation tasks). Check tasks are cacheable verification tasks; format tasks stay non-cacheable because they
-rewrite sources in place. Parser level is a semantic DSL value mapped into `FormatterOptions.JavaLanguageLevel`.
+rewrite sources in place.
+For cleanly parsed input, the Java format task uses verified formatting and refuses to write a file when its output changes the AST or loses a comment.
+Parser level is a semantic DSL value mapped into `FormatterOptions.JavaLanguageLevel`.
 
 ## Native Binary
 

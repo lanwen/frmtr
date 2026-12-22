@@ -17,7 +17,7 @@ public abstract class FrmtrJavaFormatTask extends AbstractFrmtrJavaTask {
 
     @TaskAction
     public void format() {
-        FormatRunResult run = FormatterRunner.write(
+        FormatRunResult run = FormatterRunner.writeVerified(
             displayRoot(),
             selectedFiles(),
             formatterOptions(),

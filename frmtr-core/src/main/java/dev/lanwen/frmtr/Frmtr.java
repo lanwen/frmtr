@@ -13,7 +13,7 @@ public final class Frmtr {
     }
 
     /**
-     * Formats the source with formatter defaults and verifies the result is AST-equivalent to the input.
+     * Formats the source with formatter defaults and verifies AST-equivalence and comment preservation.
      *
      * <p>Convenience overload of {@link #formatVerified(String, FormatterOptions)} using
      * {@link FormatterOptions#defaults()}.
@@ -23,7 +23,7 @@ public final class Frmtr {
     }
 
     /**
-     * Formats the source and, for cleanly-parsed input, verifies the formatted output is AST-equivalent to the input.
+     * Formats the source and, for cleanly-parsed input, verifies AST-equivalence and comment preservation.
      *
      * <p>This is the opt-in safety valve behind the CLI {@code --write --verify} mode. Unlike
      * {@link #format(String, FormatterOptions)}, it always re-parses the formatted output and compares it structurally

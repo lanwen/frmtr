@@ -45,7 +45,7 @@ import picocli.CommandLine.Parameters;
         "  1  would change: check modes only, files need formatting, no failures.",
         "  2  parse failure, IO error, or usage error: the run could not be completed.",
         "  3  verify violation: a cleanly-parsed file's formatted output was not",
-        "     AST-equivalent to the input (or did not re-parse) — a formatter bug.",
+        "     AST-equivalent to the input, did not re-parse, or lost a comment.",
     }
 )
 public final class Main implements Callable<Integer> {
@@ -62,8 +62,7 @@ public final class Main implements Callable<Integer> {
     static final int EXIT_FAILED = 2;
 
     /**
-     * Verify violation: a cleanly-parsed file's formatted output was not AST-equivalent to the input (or did not
-     * re-parse) — a formatter bug. Highest severity; takes precedence over {@link #EXIT_FAILED} and {@link #EXIT_CHANGED}.
+     * Verify violation: formatted output changed the AST, did not re-parse, or lost a comment — a formatter bug. Highest severity; takes precedence over {@link #EXIT_FAILED} and {@link #EXIT_CHANGED}.
      */
     static final int EXIT_VERIFY = 3;
 
@@ -96,7 +95,8 @@ public final class Main implements Callable<Integer> {
 
     @Option(
         names = "--verify",
-        description = "Re-parse each formatted file and assert AST-equivalence. Valid with --write (refuse "
+        description = "Re-parse each formatted file and verify AST-equivalence and comment preservation. "
+            + "Valid with --write (refuse "
             + "non-equivalent overwrites) or --check (read-only, writes nothing; also warns on stderr about breakable "
             + "output lines over the line width without changing the exit code). Off by default; doubles parse cost."
     )

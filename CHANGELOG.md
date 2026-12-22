@@ -7,6 +7,77 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-22
+
+### Formatting changes
+
+- Preserve call argument comments and multiline lambdas ([#662](https://github.com/lanwen/frmtr/pull/662))
+  Wide chained calls preserve comments between arguments.
+  Block lambdas in call chains keep their statements on separate lines.
+
+  ```diff
+    target(service).send(
+        "The gateway publishes a heartbeat after it reconnects to the primary event stream.",
+  +     /* Use the default heartbeat deadline. */
+        null
+    );
+  ```
+
+  ```diff
+  - return items.stream().map(item -> { log(item); return item; }).count();
+  + return items.stream()
+  +         .map(item -> {
+  +             log(item);
+  +             return item;
+  +         })
+  +         .count();
+  ```
+
+  For cleanly parsed input, CLI `--verify` and Gradle `frmtrFormat` leave the file untouched and report an error if formatting loses an input comment.
+- Stabilize nested chain wrapping and control conditions ([#663](https://github.com/lanwen/frmtr/pull/663))
+  Long chains in `while`, `do-while`, and `synchronized` can break at a selector, like chains in `if`.
+  A first selector with a single nested call can stay beside its receiver while its arguments wrap.
+
+  ```diff
+  -while (
+  -    deploymentPlan.currentRolloutStage()
+  -            .targetRegion()
+  -            .identifier()
+  -            .equals(FALLBACK_ROUTING_ZONE_IDENTIFIER)
+  -) {
+  +while (deploymentPlan.currentRolloutStage().targetRegion().identifier()
+  +        .equals(FALLBACK_ROUTING_ZONE_IDENTIFIER)) {
+       useFallback();
+   }
+  ```
+
+  ```diff
+  -ResourceLoader
+  -        .loadText(
+  +ResourceLoader.loadText(
+               ResourceLoader.resolveMandatoryResourceAsInputStream(
+                   context,
+                   "org/example/registry/session/expected-owner.json"
+               )
+           )
+           .trim()
+  ```
+- Adjacent unary signs stay separate so they cannot become an increment or decrement operator. ([#664](https://github.com/lanwen/frmtr/pull/664), [#668](https://github.com/lanwen/frmtr/pull/668))
+
+  ```java
+  return () -> + +'\n';
+  ```
+
+### Upgrading
+
+After updating the Gradle plugin, run `./gradlew frmtrCheck --continue` from the project root to see affected files across modules.
+Run `./gradlew frmtrFormat` and commit the formatting changes separately.
+Exclude the formatting commit from blame with `.git-blame-ignore-revs`. [README upgrade guide](https://github.com/lanwen/frmtr/blob/v0.3.1/README.md#upgrading)
+
+### Other merged pull requests
+
+- Release notes include formatting examples, and the README explains how to upgrade the formatter. ([#665](https://github.com/lanwen/frmtr/pull/665))
+
 ## [0.3.0] - 2026-09-02
 
 ### Merged Pull Requests
@@ -749,7 +820,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   argument-list path.
 - Preserved broken wrapping for over-wide nested string-concatenation arguments in method calls.
 
-[Unreleased]: https://github.com/lanwen/frmtr/compare/v0.3.0...main
+[Unreleased]: https://github.com/lanwen/frmtr/compare/v0.3.1...main
+[0.3.1]: https://github.com/lanwen/frmtr/releases/tag/v0.3.1
 [0.3.0]: https://github.com/lanwen/frmtr/releases/tag/v0.3.0
 [0.2.1]: https://github.com/lanwen/frmtr/releases/tag/v0.2.1
 [0.2.0]: https://github.com/lanwen/frmtr/releases/tag/v0.2.0

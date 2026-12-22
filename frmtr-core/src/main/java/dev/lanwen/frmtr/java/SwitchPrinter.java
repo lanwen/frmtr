@@ -975,6 +975,10 @@ final class SwitchPrinter {
             return switchRuleBlock(statement.asBlockStmt());
         }
         if (statement instanceof ExpressionStmt expressionStmt) {
+            Optional<String> singleLineBody = sourceShapePolicy.singleLineSwitchRuleBody(expressionStmt);
+            if (singleLineBody.isPresent()) {
+                return Doc.text(singleLineBody.orElseThrow() + ";");
+            }
             return expressionWithTailRenderer.render(
                 expressionStmt.getExpression(),
                 ExpressionTail.SEMICOLON,

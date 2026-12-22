@@ -15,6 +15,8 @@ public abstract class FrmtrJavaExtension {
 
     private final Property<Integer> lineWidth;
 
+    private final Property<Boolean> keepArrowExpressionsOnOneLine;
+
     private final Property<FrmtrJavaLanguageLevel> languageLevel;
 
     @Inject
@@ -22,6 +24,7 @@ public abstract class FrmtrJavaExtension {
         this.includes = objects.listProperty(String.class).convention(List.of());
         this.excludes = objects.listProperty(String.class).convention(List.of());
         this.lineWidth = objects.property(Integer.class);
+        this.keepArrowExpressionsOnOneLine = objects.property(Boolean.class).convention(false);
         this.languageLevel = objects.property(FrmtrJavaLanguageLevel.class).convention(FrmtrJavaLanguageLevel.AUTO);
     }
 
@@ -35,6 +38,10 @@ public abstract class FrmtrJavaExtension {
 
     public Property<Integer> getLineWidth() {
         return lineWidth;
+    }
+
+    public Property<Boolean> getKeepArrowExpressionsOnOneLine() {
+        return keepArrowExpressionsOnOneLine;
     }
 
     public Property<FrmtrJavaLanguageLevel> getLanguageLevel() {

@@ -143,13 +143,16 @@ The public surface is deliberately small and lives at the root of `frmtr-core`:
 - **`FormatterOptions`** — the single formatter-wide policy record (canonical constructor, `defaults()`, focused
   withers). It covers line width, indentation, line ending / trailing newline, raw-region trailing whitespace,
   require-pragma gating, single-parameter lambda parentheses, broken-binary-operator placement, parse-error behavior,
-  and parser language level. Node-specific heuristics stay internal, not public options.
+  parser language level, and the optional single-line layout for arrow expressions.
 - **`FormatterException`** — structured failures carrying `SourceProblem` entries (message, location, enclosing
   declaration line, source context); `FormatterException.internal(...)` wraps recoverable engine faults so adapters
   report concise failures rather than VM crashes.
 
 Adapters translate their user-facing flags/DSL into `FormatterOptions` and call the same engine path, so CLI and Gradle
 behavior cannot drift into separate formatting policies.
+
+The switch and lambda printers consult `SourceShapePolicy` for eligible single-line arrow expression bodies.
+With the option enabled, a compact body can exceed the target width while its enclosing expression still follows its own layout rules.
 
 ## Document IR (`Doc`)
 

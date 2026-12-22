@@ -619,6 +619,7 @@ final class ExpressionLambdaArgumentLayout {
             body.isEmpty()
             || sourceShapePolicy.hasContainedComments(lambdaExpr)
             || lambdaBodyHasTrailingLineComment(lambdaExpr)
+            || sourceShapePolicy.singleLineLambdaBody(lambdaExpr).isPresent()
         ) {
             return Optional.empty();
         }

@@ -6,8 +6,7 @@ import java.util.Objects;
  * Public formatting configuration used by the Java formatter, CLI, and Gradle adapter.
  *
  * <p>The options in this record are intentionally formatter-wide. They affect parsing, document rendering, or syntax
- * decisions that must stay stable across all Java constructs. Node-specific layout rules, such as how method chains or
- * switch entries break, remain internal formatter policy rather than public options.
+ * decisions shared across Java constructs. Individual node layout rules remain internal formatter policy.
  *
  * <p>The default configuration is returned by {@link #defaults()}: the default target line width, four-space
  * indentation, LF line endings, a trailing newline, no raw-trailing-whitespace preservation, no require-pragma gate,
@@ -54,6 +53,8 @@ import java.util.Objects;
  *     behavior for callers that need parse errors to stop formatting.
  * @param javaLanguageLevel JavaParser language level used while parsing source before formatting. This controls which
  *     Java syntax the parser accepts; it does not otherwise select a different formatter style.
+ * @param keepArrowExpressionsOnOneLine whether eligible switch rule and lambda expression bodies stay on one
+ *     line even when they exceed the target width.
  */
 public record FormatterOptions(
     int lineWidth,
@@ -66,7 +67,8 @@ public record FormatterOptions(
     LambdaArrowParens lambdaArrowParens,
     BinaryOperatorPosition binaryOperatorPosition,
     ParseErrorBehavior parseErrorBehavior,
-    JavaLanguageLevel javaLanguageLevel
+    JavaLanguageLevel javaLanguageLevel,
+    boolean keepArrowExpressionsOnOneLine
 ) {
     /**
      * Default target line width used by {@link #defaults()}.
@@ -101,6 +103,38 @@ public record FormatterOptions(
         Objects.requireNonNull(binaryOperatorPosition, "binaryOperatorPosition");
         Objects.requireNonNull(parseErrorBehavior, "parseErrorBehavior");
         Objects.requireNonNull(javaLanguageLevel, "javaLanguageLevel");
+    }
+
+    /**
+     * Creates options with width-based wrapping for arrow expressions.
+     */
+    public FormatterOptions(
+            int lineWidth,
+            IndentStyle indentStyle,
+            int indentWidth,
+            LineEnding lineEnding,
+            boolean trailingNewline,
+            boolean preserveRawTrailingWhitespace,
+            boolean requirePragma,
+            LambdaArrowParens lambdaArrowParens,
+            BinaryOperatorPosition binaryOperatorPosition,
+            ParseErrorBehavior parseErrorBehavior,
+            JavaLanguageLevel javaLanguageLevel
+    ) {
+        this(
+            lineWidth,
+            indentStyle,
+            indentWidth,
+            lineEnding,
+            trailingNewline,
+            preserveRawTrailingWhitespace,
+            requirePragma,
+            lambdaArrowParens,
+            binaryOperatorPosition,
+            parseErrorBehavior,
+            javaLanguageLevel,
+            false
+        );
     }
 
     /**
@@ -167,7 +201,8 @@ public record FormatterOptions(
             lambdaArrowParens,
             binaryOperatorPosition,
             parseErrorBehavior,
-            javaLanguageLevel
+            javaLanguageLevel,
+            keepArrowExpressionsOnOneLine
         );
     }
 
@@ -186,7 +221,8 @@ public record FormatterOptions(
             lambdaArrowParens,
             binaryOperatorPosition,
             parseErrorBehavior,
-            javaLanguageLevel
+            javaLanguageLevel,
+            keepArrowExpressionsOnOneLine
         );
     }
 
@@ -205,7 +241,8 @@ public record FormatterOptions(
             lambdaArrowParens,
             binaryOperatorPosition,
             parseErrorBehavior,
-            javaLanguageLevel
+            javaLanguageLevel,
+            keepArrowExpressionsOnOneLine
         );
     }
 
@@ -224,7 +261,8 @@ public record FormatterOptions(
             lambdaArrowParens,
             binaryOperatorPosition,
             parseErrorBehavior,
-            javaLanguageLevel
+            javaLanguageLevel,
+            keepArrowExpressionsOnOneLine
         );
     }
 
@@ -243,7 +281,8 @@ public record FormatterOptions(
             lambdaArrowParens,
             binaryOperatorPosition,
             parseErrorBehavior,
-            javaLanguageLevel
+            javaLanguageLevel,
+            keepArrowExpressionsOnOneLine
         );
     }
 
@@ -262,7 +301,8 @@ public record FormatterOptions(
             lambdaArrowParens,
             binaryOperatorPosition,
             parseErrorBehavior,
-            javaLanguageLevel
+            javaLanguageLevel,
+            keepArrowExpressionsOnOneLine
         );
     }
 
@@ -281,7 +321,8 @@ public record FormatterOptions(
             lambdaArrowParens,
             binaryOperatorPosition,
             parseErrorBehavior,
-            javaLanguageLevel
+            javaLanguageLevel,
+            keepArrowExpressionsOnOneLine
         );
     }
 
@@ -300,7 +341,8 @@ public record FormatterOptions(
             lambdaArrowParens,
             binaryOperatorPosition,
             parseErrorBehavior,
-            javaLanguageLevel
+            javaLanguageLevel,
+            keepArrowExpressionsOnOneLine
         );
     }
 
@@ -319,7 +361,8 @@ public record FormatterOptions(
             lambdaArrowParens,
             binaryOperatorPosition,
             parseErrorBehavior,
-            javaLanguageLevel
+            javaLanguageLevel,
+            keepArrowExpressionsOnOneLine
         );
     }
 
@@ -341,7 +384,8 @@ public record FormatterOptions(
             lambdaArrowParens,
             binaryOperatorPosition,
             parseErrorBehavior,
-            javaLanguageLevel
+            javaLanguageLevel,
+            keepArrowExpressionsOnOneLine
         );
     }
 
@@ -360,7 +404,28 @@ public record FormatterOptions(
             lambdaArrowParens,
             binaryOperatorPosition,
             parseErrorBehavior,
-            javaLanguageLevel
+            javaLanguageLevel,
+            keepArrowExpressionsOnOneLine
+        );
+    }
+
+    /**
+     * Returns options that change whether eligible arrow expression bodies may wrap.
+     */
+    public FormatterOptions withKeepArrowExpressionsOnOneLine(boolean keepArrowExpressionsOnOneLine) {
+        return new FormatterOptions(
+            lineWidth,
+            indentStyle,
+            indentWidth,
+            lineEnding,
+            trailingNewline,
+            preserveRawTrailingWhitespace,
+            requirePragma,
+            lambdaArrowParens,
+            binaryOperatorPosition,
+            parseErrorBehavior,
+            javaLanguageLevel,
+            keepArrowExpressionsOnOneLine
         );
     }
 

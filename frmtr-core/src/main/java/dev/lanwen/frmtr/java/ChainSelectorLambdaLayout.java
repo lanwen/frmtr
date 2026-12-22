@@ -407,6 +407,14 @@ final class ChainSelectorLambdaLayout {
         ) {
             return Optional.empty();
         }
+        Optional<String> singleLineBody = sourceShapePolicy.singleLineLambdaBody(lambdaExpr);
+        if (singleLineBody.isPresent() && !sourceShapePolicy.hasContainedComments(expression)) {
+            String lambdaText = lambdaParameters.apply(lambdaExpr) + " -> " + singleLineBody.orElseThrow();
+            return Optional.of(Doc.concat(
+                segmentPrefix,
+                Doc.text(prefix + "(" + lambdaText + ")" + finalSegmentSuffix)
+            ));
+        }
         Expression body = lambdaExpr.getExpressionBody().orElseThrow();
         // Build the flat selector text from a SOURCE-NEUTRAL compact of the lambda. {@code compactSource.compactJoin} has no
         // {@code LambdaExpr} case, so it falls to {@code compactTokenText}, which only collapses whitespace RUNS — leaving a

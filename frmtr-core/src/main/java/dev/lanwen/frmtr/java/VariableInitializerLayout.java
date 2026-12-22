@@ -1239,6 +1239,9 @@ final class VariableInitializerLayout {
             String declarationPrefix,
             LambdaExpr lambdaExpr
     ) {
+        if (sourceShapePolicy.singleLineLambdaBody(lambdaExpr).isPresent()) {
+            return attachOrBreakAfterEquals(name, lambdaExpression.apply(lambdaExpr));
+        }
         Optional<Doc> expressionLambdaInitializer = variableWithExpressionLambdaInitializer(
             variable,
             name,

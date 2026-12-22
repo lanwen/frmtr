@@ -98,9 +98,15 @@ final class CompactSourceText {
                     + compact(conditionalExpr.getElseExpr());
             case UnaryExpr unaryExpr when containsRawLiteral(unaryExpr) -> {
                 String operator = unaryExpr.getOperator().asString();
-                yield unaryExpr.getOperator().isPrefix()
-                    ? operator + compact(unaryExpr.getExpression())
-                    : compact(unaryExpr.getExpression()) + operator;
+                String operand = compact(unaryExpr.getExpression());
+                if (unaryExpr.getOperator().isPostfix()) {
+                    yield operand + operator;
+                }
+                // Adjacent unary signs must remain separate tokens.
+                String separator = (operator.equals("+") || operator.equals("-")) && operand.startsWith(operator)
+                    ? " "
+                    : "";
+                yield operator + separator + operand;
             }
             case ArrayAccessExpr arrayAccessExpr when containsRawLiteral(arrayAccessExpr) ->
                 compact(arrayAccessExpr.getName()) + "[" + compact(arrayAccessExpr.getIndex()) + "]";

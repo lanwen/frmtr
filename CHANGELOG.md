@@ -7,6 +7,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
+### Formatting changes
+
+- `fix` fix(core): preserve call argument comments and multiline lambdas ([#662](https://github.com/lanwen/frmtr/pull/662))
+  Wide chained calls preserve comments between arguments. Block lambdas in call chains keep their statements on separate lines.
+
+  ```diff
+    target(service).send(
+        "The gateway publishes a heartbeat after it reconnects to the primary event stream.",
+  +     /* Use the default heartbeat deadline. */
+        null
+    );
+  ```
+
+  ```diff
+  - return items.stream().map(item -> { log(item); return item; }).count();
+  + return items.stream()
+  +         .map(item -> {
+  +             log(item);
+  +             return item;
+  +         })
+  +         .count();
+  ```
+
+  For cleanly parsed input, CLI `--verify` and Gradle `frmtrFormat` leave the file untouched and report an error if formatting loses an input comment.
+- `fix` fix(core): stabilize nested chain wrapping and control conditions ([#663](https://github.com/lanwen/frmtr/pull/663))
+  Long chains in `while`, `do-while`, and `synchronized` can break at a selector, like chains in `if`. A first selector with a single nested call can stay beside its receiver while its arguments wrap.
+
+  ```diff
+  -while (
+  -    deploymentPlan.currentRolloutStage()
+  -            .targetRegion()
+  -            .identifier()
+  -            .equals(FALLBACK_ROUTING_ZONE_IDENTIFIER)
+  -) {
+  +while (deploymentPlan.currentRolloutStage().targetRegion().identifier()
+  +        .equals(FALLBACK_ROUTING_ZONE_IDENTIFIER)) {
+       advance();
+   }
+  ```
+
+  ```diff
+  -ResourceLoader
+  -        .loadText(
+  +ResourceLoader.loadText(
+               ResourceLoader.resolveMandatoryResourceAsInputStream(
+                   context,
+                   "org/example/registry/session/expected-owner.json"
+               )
+           )
+           .trim()
+  ```
+- `feat` feat: add an option to keep arrow expressions on one line ([#664](https://github.com/lanwen/frmtr/pull/664))
+  Set `--keep-arrow-expressions-on-one-line` in the CLI or `keepArrowExpressionsOnOneLine = true` in the Gradle `frmtr.java` block to let eligible arrow expression bodies exceed the target width.
+
+  ```diff
+  -case PREVIEW -> customerName.trim()
+  -        .concat(deliveryAddress.formattedLabel());
+  +case PREVIEW -> customerName.trim().concat(deliveryAddress.formattedLabel());
+  ```
+
+### Other merged pull requests
+
+- `feat` feat(release): publish formatting changes with upgrade guidance ([#665](https://github.com/lanwen/frmtr/pull/665))
+- `revert` revert: remove the unreleased single-line arrow option ([#668](https://github.com/lanwen/frmtr/pull/668))
+
 ## [0.3.0] - 2026-09-02
 
 ### Merged Pull Requests
@@ -749,7 +816,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   argument-list path.
 - Preserved broken wrapping for over-wide nested string-concatenation arguments in method calls.
 
-[Unreleased]: https://github.com/lanwen/frmtr/compare/v0.3.0...main
+[Unreleased]: https://github.com/lanwen/frmtr/compare/v0.4.0...main
+[0.4.0]: https://github.com/lanwen/frmtr/releases/tag/v0.4.0
 [0.3.0]: https://github.com/lanwen/frmtr/releases/tag/v0.3.0
 [0.2.1]: https://github.com/lanwen/frmtr/releases/tag/v0.2.1
 [0.2.0]: https://github.com/lanwen/frmtr/releases/tag/v0.2.0

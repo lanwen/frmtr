@@ -353,7 +353,7 @@ def extract_details(body: str) -> str:
         return ""
     start = body.index(DETAILS_START) + len(DETAILS_START)
     end = body.index(DETAILS_END, start)
-    return body[start:end].strip()
+    return body[start:end].replace("\r\n", "\n").strip()
 
 
 def changelog_entry(entry: PullRequestEntry, details: str) -> str:

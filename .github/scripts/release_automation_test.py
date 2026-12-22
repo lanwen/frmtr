@@ -124,7 +124,7 @@ Keep the first stream call on its receiver.
 +items.stream()
 ```
 <!-- frmtr-changelog-details:end -->
-"""),
+""".replace("\n", "\r\n")),
             pr_entry(3, "fix(core): keep empty enum bodies compact", """
 <!-- frmtr-changelog-details:start -->
 <!-- frmtr-formatting: local -->

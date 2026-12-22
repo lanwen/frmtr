@@ -6,6 +6,7 @@ import java.util.Set;
 import org.gradle.api.tasks.Classpath;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFiles;
+import org.gradle.api.tasks.Nested;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
@@ -14,8 +15,8 @@ public record RewriteSourceSet(
     String name,
     Set<File> sources,
     List<File> classpath,
-    List<File> sourceDirectories,
-    List<File> dependencySources,
+    List<SourceRoot> sourceRoots,
+    Set<File> compilationSources,
     Integer release
 ) {
     @Input
@@ -34,9 +35,15 @@ public record RewriteSourceSet(
         return classpath;
     }
 
-    @Input
-    public List<File> getSourceDirectories() {
-        return sourceDirectories;
+    @Nested
+    public List<SourceRoot> getSourceRoots() {
+        return sourceRoots;
+    }
+
+    @InputFiles
+    @PathSensitive(PathSensitivity.RELATIVE)
+    public Set<File> getCompilationSources() {
+        return compilationSources;
     }
 
     @Input
@@ -45,9 +52,12 @@ public record RewriteSourceSet(
         return release;
     }
 
-    @InputFiles
-    @PathSensitive(PathSensitivity.RELATIVE)
-    public List<File> getDependencySources() {
-        return dependencySources;
+    public record SourceRoot(File directory) {
+
+        @InputFiles
+        @PathSensitive(PathSensitivity.RELATIVE)
+        public File getDirectory() {
+            return directory;
+        }
     }
 }

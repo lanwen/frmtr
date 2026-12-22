@@ -20,9 +20,17 @@ class OrderStatus {
     }
     // @formatter:off
     Supplier<String> raw() {
+        // @formatter:on
         return () -> describe(
             "ready for dispatch", "customer notification",
             "store pickup");
+    }
+    String rawStatus(int priority) {
+        return switch (priority) {
+            default -> describe(
+                "ready for dispatch", "customer notification",
+                "store pickup");
+        };
     }
     // @formatter:on
 

@@ -3,9 +3,7 @@ package dev.lanwen.frmtr.gradle;
 import dev.lanwen.frmtr.FormatterOptions;
 import java.io.File;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -19,7 +17,6 @@ import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.provider.Provider;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.TaskProvider;
-import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.language.base.plugins.LifecycleBasePlugin;
 
 public final class FrmtrGradlePlugin implements Plugin<Project> {
@@ -101,19 +98,14 @@ public final class FrmtrGradlePlugin implements Plugin<Project> {
         Provider<List<RewriteSourceSet>> rewriteSourceSets = project.provider(
             () ->
                 extension.getEnabled().get() && rewrites.getLambdasEnabled().get()
-                    ? rewriteSourceSets(project, java, extension)
+                    ? JavaRewriteInputs.sourceSets(project, java, extension)
                     : List.of()
         );
-        Provider<List<Object>> attributionInputs = project.provider(() -> {
-            List<Object> inputs = new ArrayList<>();
-            if (extension.getEnabled().get() && rewrites.getLambdasEnabled().get()) {
-                for (SourceSet sourceSet : java.getSourceSets()) {
-                    inputs.add(sourceSet.getAllJava());
-                    inputs.add(javaCompile(project, sourceSet).getClasspath());
-                }
-            }
-            return inputs;
-        });
+        Provider<Set<Task>> attributionProducers = project.provider(() ->
+            extension.getEnabled().get() && rewrites.getLambdasEnabled().get()
+                ? JavaRewriteInputs.producers(project, java)
+                : Set.of()
+        );
 
         TaskProvider<FrmtrJavaFormatTask> javaFormat = project.getTasks()
                 .register("frmtrJavaFormat", FrmtrJavaFormatTask.class, task -> {
@@ -125,7 +117,7 @@ public final class FrmtrGradlePlugin implements Plugin<Project> {
                     task.getBraceLambdas().set(rewrites.getLambdasEnabled());
                     task.getRewriteLibraries().from(rewriteLibraries);
                     task.getRewriteSourceSets().set(rewriteSourceSets);
-                    task.mustRunAfter(attributionInputs);
+                    task.dependsOn(attributionProducers);
                     task.getIncludes().set(extension.getJava().getIncludes());
                     task.getExcludes().set(extension.getJava().getExcludes());
                     task.getLineWidth().set(extension.getJava().getLineWidth());
@@ -143,7 +135,7 @@ public final class FrmtrGradlePlugin implements Plugin<Project> {
                     task.getBraceLambdas().set(rewrites.getLambdasEnabled());
                     task.getRewriteLibraries().from(rewriteLibraries);
                     task.getRewriteSourceSets().set(rewriteSourceSets);
-                    task.mustRunAfter(attributionInputs);
+                    task.dependsOn(attributionProducers);
                     task.getIncludes().set(extension.getJava().getIncludes());
                     task.getExcludes().set(extension.getJava().getExcludes());
                     task.getLineWidth().set(extension.getJava().getLineWidth());
@@ -183,70 +175,13 @@ public final class FrmtrGradlePlugin implements Plugin<Project> {
         return List.copyOf(files);
     }
 
-    private static FileTree selectedJava(SourceSet sourceSet, List<String> includes, List<String> excludes) {
+    static FileTree selectedJava(SourceSet sourceSet, List<String> includes, List<String> excludes) {
         return sourceSet.getAllJava().matching(spec -> {
             if (!includes.isEmpty()) {
                 spec.include(includes);
             }
             spec.exclude(excludes);
         });
-    }
-
-    private static List<RewriteSourceSet> rewriteSourceSets(
-            Project project,
-            JavaPluginExtension java,
-            FrmtrExtension extension
-    ) {
-        List<RewriteSourceSet> contexts = new ArrayList<>();
-        for (SourceSet sourceSet : java.getSourceSets()) {
-            Set<File> sources = selectedJava(
-                sourceSet,
-                extension.getJava().getIncludes().get(),
-                extension.getJava().getExcludes().get()
-            ).getFiles();
-            if (sources.isEmpty()) {
-                continue;
-            }
-
-            JavaCompile compile = javaCompile(project, sourceSet);
-            // Resolve files without carrying compile or source generation tasks into formatting.
-            Set<File> classpath = compile.getClasspath().getFiles();
-            Set<File> sourceDirectories = new LinkedHashSet<>(sourceSet.getAllJava().getSrcDirs());
-            for (SourceSet other : java.getSourceSets()) {
-                if (
-                    other != sourceSet
-                    && other.getOutput().getClassesDirs().getFiles().stream().anyMatch(classpath::contains)
-                ) {
-                    sourceDirectories.addAll(other.getAllJava().getSrcDirs());
-                }
-            }
-            List<File> dependencySources = sourceDirectories.stream()
-                    .flatMap(directory -> project.fileTree(directory)
-                            .matching(spec -> spec.include("**/*.java"))
-                            .getFiles()
-                            .stream()
-                    )
-                    .toList();
-            int release = compile.getOptions()
-                    .getRelease()
-                    .orElse(
-                        compile.getJavaCompiler().map(compiler -> compiler.getMetadata().getLanguageVersion().asInt())
-                    )
-                    .get();
-            contexts.add(new RewriteSourceSet(
-                sourceSet.getName(),
-                sources,
-                List.copyOf(classpath),
-                List.copyOf(sourceDirectories),
-                dependencySources,
-                release
-            ));
-        }
-        return List.copyOf(contexts);
-    }
-
-    private static JavaCompile javaCompile(Project project, SourceSet sourceSet) {
-        return project.getTasks().named(sourceSet.getCompileJavaTaskName(), JavaCompile.class).get();
     }
 
     private static String displayPath(Path projectRoot, File file) {

@@ -2,6 +2,7 @@ package dev.lanwen.frmtr.gradle.rewrite;
 
 import dev.lanwen.frmtr.FormatterException;
 import dev.lanwen.frmtr.FrmtrSession;
+import dev.lanwen.frmtr.VerifiedLayout;
 import dev.lanwen.frmtr.gradle.JavaRewriteContext;
 import dev.lanwen.frmtr.gradle.RewriteRuntime;
 import java.io.ByteArrayInputStream;
@@ -24,64 +25,60 @@ public final class JavaRewriteEngine implements RewriteRuntime.Engine {
             boolean lambdas,
             List<JavaRewriteContext> contexts
     ) {
-        String formatted = session.formatVerified(source);
-        if (!formatted.contains("->")) {
-            return formatted;
+        VerifiedLayout formatted = session.formatVerifiedLayout(source);
+        String rewritten = rewrite(file, formatted, switchRules, lambdas, contexts);
+        if (rewritten.equals(formatted.text())) {
+            return rewritten;
         }
 
-        RewritePragmas pragmas = RewritePragmas.parse(formatted);
-        String rewritten = rewrite(file, formatted, switchRules, lambdas, contexts, pragmas);
-        if (rewritten.equals(formatted)) {
-            return formatted;
+        VerifiedLayout result = session.formatVerifiedLayout(rewritten);
+        if (
+            !formatted.comments().equals(result.comments())
+            || !protectedText(formatted).equals(protectedText(result))
+        ) {
+            throw new FormatterException("Java rewrite changed comments or formatter-disabled source.");
         }
-
-        String result = session.formatVerified(rewritten);
-        RewritePragmas resultPragmas = RewritePragmas.parse(result);
-        pragmas.verify(resultPragmas);
-        String repeated = rewrite(file, result, switchRules, lambdas, contexts, resultPragmas);
-        if (!result.equals(session.formatVerified(repeated))) {
+        String repeated = rewrite(file, result, switchRules, lambdas, contexts);
+        if (!result.text().equals(session.formatVerified(repeated))) {
             throw new FormatterException("Java rewrite did not stabilize after formatting.");
         }
-        return result;
+        return result.text();
+    }
+
+    private static List<String> protectedText(VerifiedLayout layout) {
+        return layout.protectedSpans()
+                .stream()
+                .map(span -> layout.text().substring(span.start(), span.end()))
+                .toList();
     }
 
     private static String rewrite(
             Path file,
-            String source,
+            VerifiedLayout layout,
             boolean switchRules,
             boolean lambdas,
-            List<JavaRewriteContext> contexts,
-            RewritePragmas pragmas
+            List<JavaRewriteContext> contexts
     ) {
-        if (!lambdas) {
-            return MultilineSwitchRules.rewrite(parse(file, source, List.of()), source, pragmas.enabledAt());
+        String source = layout.text();
+        if (!source.contains("->") || file.endsWith("module-info.java")) {
+            return source;
+        }
+        List<Path> classpath = contexts.isEmpty() ? List.of() : contexts.getFirst().classpath();
+        var plan = new BraceRewritePlan(parse(file, source, classpath), layout, switchRules, lambdas);
+        if (!plan.hasLambdas()) {
+            return plan.apply(ignored -> false);
+        }
+        if (contexts.isEmpty()) {
+            throw new FormatterException("Java lambda rewrite requires a source set for attribution.");
         }
 
         String result = null;
         for (JavaRewriteContext context : contexts) {
-            J.CompilationUnit tree = parse(file, source, context.classpath());
-            String switched = switchRules ? MultilineSwitchRules.rewrite(tree, source, pragmas.enabledAt()) : source;
-            RewritePragmas lambdaPragmas = pragmas;
-            if (!switched.equals(source)) {
-                lambdaPragmas = RewritePragmas.parse(switched);
-                tree = parse(file, switched, context.classpath());
-            }
-            String candidate = MultilineLambdas.rewrite(
-                tree,
-                switched,
-                lambdaPragmas.enabledAt(),
-                file,
-                context.classpath(),
-                context.sourceDirectories(),
-                context.release()
-            );
+            String candidate = MultilineLambdas.rewrite(plan, source, file, context);
             if (result != null && !result.equals(candidate)) {
                 throw new FormatterException("Java lambda rewrite differs across source sets.");
             }
             result = candidate;
-        }
-        if (result == null) {
-            throw new FormatterException("Java lambda rewrite requires a source set for attribution.");
         }
         return result;
     }

@@ -221,11 +221,21 @@ frmtr {
 Gradle resolves OpenRewrite from the project's dependency repositories when a Java formatting task uses a rewrite.
 Switch expressions yield the original result, and switch statements enclose the original statement in a block.
 Subprojects can override an inherited rewrite with `switchRulesEnabled.set(false)` or `lambdasEnabled.set(false)` inside `rewrites`.
-Lambda rewrites use the source set's compiler classpath to choose between returning a value and executing a statement.
-The JDK running Gradle must support the source set’s compiler release.
+Lambda rewrites use a standard UTF-8 Java source set with a classpath to decide whether to return a value or execute a statement.
+The JDK running Gradle must support the compiler release selected by `options.release` or the Java toolchain.
+If `sourceCompatibility` or `targetCompatibility` differs from the toolchain version, set `options.release` explicitly.
+Lambda attribution rejects preview features, Java modules (JPMS), and active annotation processing.
+It also rejects custom source paths or boot classpaths, custom `JavaCompile` source lists, custom javac executables, and compiler arguments that could change name or type resolution.
+Attribution prefers local Java sources over matching dependency classes.
+It also reads peer sources that javac cannot discover by package and filename, such as a secondary top-level type.
+The check rejects duplicate qualified top-level types across local source sets used together, or source roots that expose Java files outside the compile inputs.
+
+With lambda rewrites enabled, frmtr can run tasks that produce generated sources and classpath entries, including compilation in dependency projects.
+For local Java outputs on the classpath, attribution uses live sources in place of compiled classes.
+Gradle tracks these attribution inputs for `frmtrCheck`.
+
 Both tasks preserve the original file if parsing or rewrite verification fails.
 If a lambda target type or overload cannot be verified, the diagnostic includes the lambda location.
-Checks with lambda rewriting enabled consider source-set dependency changes alongside the formatted sources.
 
 ## Upgrading
 

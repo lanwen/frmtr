@@ -1,6 +1,7 @@
 package dev.lanwen.frmtr.java;
 
 import com.github.javaparser.ast.Node;
+import dev.lanwen.frmtr.doc.Doc;
 
 /**
  * Tracks formatter pragmas that are attached to syntax nodes and translates them into raw-vs-formatted print
@@ -12,7 +13,13 @@ import com.github.javaparser.ast.Node;
  */
 final class FormatterPragmas {
 
+    static final String PROTECTED_SOURCE = "formatter:protectedSource";
+
     private boolean formattingDisabled;
+
+    static Doc protect(Doc doc) {
+        return Doc.label(PROTECTED_SOURCE, doc);
+    }
 
     /**
      * Clears the persistent enabled/disabled range state so the next print traversal starts with formatting enabled.

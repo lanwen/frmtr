@@ -2,6 +2,7 @@ package dev.lanwen.frmtr.gradle;
 
 import dev.lanwen.frmtr.FormatterException;
 import dev.lanwen.frmtr.FrmtrSession;
+import dev.lanwen.frmtr.VerifiedLayout;
 import dev.lanwen.frmtr.tooling.FormatterRunner.SourceFormatter;
 import java.io.File;
 import java.io.IOException;
@@ -76,26 +77,30 @@ public final class RewriteRuntime extends URLClassLoader {
             || name.equals(JavaRewriteContext.class.getName())
             || name.equals(FrmtrSession.class.getName())
             || name.startsWith(FormatterException.class.getName())
-            || name.startsWith("com.github.javaparser.")
+            || name.startsWith(VerifiedLayout.class.getName())
         ) {
             return RewriteRuntime.class.getClassLoader().loadClass(name);
         }
         return super.loadClass(name, resolve);
     }
 
-    SourceFormatter formatter(boolean switchRules, boolean lambdas, List<RewriteSourceSet> sourceSets) {
+    SourceFormatter formatter(boolean switchRules, boolean lambdas, List<RewriteSourceSet> sourceSets) throws IOException {
+        PeerSources peerSources = new PeerSources(sourceSets);
         Map<Path, List<JavaRewriteContext>> byFile = new HashMap<>();
         for (RewriteSourceSet sourceSet : sourceSets) {
+            List<Path> sourceDirectories = sourceSet.sourceRoots()
+                    .stream()
+                    .map(RewriteSourceSet.SourceRoot::directory)
+                    .map(file -> file.toPath().toAbsolutePath().normalize())
+                    .toList();
             JavaRewriteContext context = new JavaRewriteContext(
                 sourceSet.name(),
                 sourceSet.classpath()
                         .stream()
                         .map(File::toPath)
                         .toList(),
-                sourceSet.sourceDirectories()
-                        .stream()
-                        .map(File::toPath)
-                        .toList(),
+                sourceDirectories,
+                peerSources.explicitPeers(sourceSet, sourceDirectories),
                 sourceSet.release()
             );
             sourceSet.sources()

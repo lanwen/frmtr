@@ -44,8 +44,11 @@ final class LambdaAttribution implements AutoCloseable {
     private final StandardJavaFileManager fileManager;
 
     private final List<String> options;
+    private final Map<Path, String> explicitPeers;
 
-    LambdaAttribution(List<Path> classpath, List<Path> sourceDirectories, Integer release) throws IOException {
+    LambdaAttribution(List<Path> classpath, List<Path> sourceDirectories, Map<Path, String> explicitPeers, Integer release)
+            throws IOException {
+        this.explicitPeers = explicitPeers;
         compiler = ToolProvider.getSystemJavaCompiler();
         if (compiler == null) {
             throw new IllegalArgumentException("lambda attribution requires a JDK");
@@ -65,13 +68,14 @@ final class LambdaAttribution implements AutoCloseable {
 
     Result inspect(Path file, String source) throws IOException {
         var diagnostics = new DiagnosticCollector<JavaFileObject>();
-        var input = new SimpleJavaFileObject(file.toUri(), JavaFileObject.Kind.SOURCE) {
-            @Override
-            public CharSequence getCharContent(boolean ignoreEncodingErrors) {
-                return source;
+        List<JavaFileObject> inputs = new ArrayList<>();
+        inputs.add(sourceFile(file, source));
+        explicitPeers.forEach((path, snapshot) -> {
+            if (!file.equals(path)) {
+                inputs.add(sourceFile(path, snapshot));
             }
-        };
-        var task = (JavacTask) compiler.getTask(null, fileManager, diagnostics, options, null, List.of(input));
+        });
+        var task = (JavacTask) compiler.getTask(null, fileManager, diagnostics, options, null, inputs);
         var unit = task.parse().iterator().next();
         var trees = Trees.instance(task);
         var paths = new SourcePaths(trees, unit);
@@ -120,6 +124,15 @@ final class LambdaAttribution implements AutoCloseable {
             ));
         }
         return new Result(lambdas, calls);
+    }
+
+    private static JavaFileObject sourceFile(Path path, String source) {
+        return new SimpleJavaFileObject(path.toUri(), JavaFileObject.Kind.SOURCE) {
+            @Override
+            public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+                return source;
+            }
+        };
     }
 
     private static boolean returnsVoid(TypeMirror target, Types types, Elements elements) {

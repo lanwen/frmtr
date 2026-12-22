@@ -12,6 +12,7 @@ import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
 import com.github.javaparser.ast.expr.StringLiteralExpr;
 import com.github.javaparser.ast.nodeTypes.NodeWithArguments;
+import com.github.javaparser.ast.stmt.BlockStmt;
 import com.github.javaparser.ast.stmt.ExpressionStmt;
 import dev.lanwen.frmtr.FormatterOptions;
 import dev.lanwen.frmtr.doc.Doc;
@@ -830,7 +831,6 @@ final class MethodCallChainPrinter {
             if (analysis.hasComments()) {
                 return Optional.of(fanOut);
             }
-            Doc flat = appendFinalSegmentSuffix(Doc.text(compactSource.compact(expression)), finalSegmentSuffix);
             // The flat-vs-fan choice is a {@link Doc#conditionalGroup}, NOT {@link Doc#bestFitting}, for
             // every chain WHOSE FLAT FORM CAN ACTUALLY FIT. bestFitting ranks by rendered line count with a fewest-lines
             // tie-break, so when BOTH arms overflow it picks the single flat line, jamming the whole body onto one 300+
@@ -845,7 +845,6 @@ final class MethodCallChainPrinter {
             // shape is decided source-neutrally, so a conditionalGroup stays stable AND fans in break mode on overflow
             // instead of collapsing a deep reactive pipeline onto one runaway flat line (what bestFitting picks when both
             // arms overflow: its fewest-lines tie-break takes the single flat arm).
-            List<Doc> arms = List.of(flat, fanOut);
             boolean bodyForcesMultiline = calls.getLast().getArguments().stream()
                     .anyMatch(this::lambdaArgumentForcesMultilineBody);
             boolean bodyIsSourceNeutralFanningChain = calls.getLast().getArguments().stream()
@@ -869,7 +868,11 @@ final class MethodCallChainPrinter {
             // A block-lambda body always breaks deterministically — the rendered shape is stable from the first
             // pass. Rank the inline chain header (up to the opening {@code {}) against the fan by first-line
             // fit; the body's width does not influence the selection, so the verdict is idempotent.
-            if (collapseArm && methodCallSegmentHasBlockLambdaArgument(calls.getLast())) {
+            if (
+                collapseArm
+                && methodCallSegmentHasBlockLambdaArgument(calls.getLast())
+                && calls.getLast().getScope().filter(this::containsMultiStatementLambda).isEmpty()
+            ) {
                 String inlinePrefix = this.calls.methodCallPrefix(calls.getLast());
                 Optional<Doc> inlineHug = this.calls.eligibleBlockLambdaHugCandidate(
                     inlinePrefix, calls.getLast().getArguments());
@@ -878,6 +881,11 @@ final class MethodCallChainPrinter {
                     return Optional.of(Doc.bestFittingFirstLine(List.of(inlineArm, fanOut)));
                 }
             }
+            if (containsMultiStatementLambda(expression)) {
+                return Optional.of(fanOut);
+            }
+            Doc flat = appendFinalSegmentSuffix(Doc.text(compactSource.compact(expression)), finalSegmentSuffix);
+            List<Doc> arms = List.of(flat, fanOut);
             return Optional.of(collapseArm ? Doc.bestFitting(arms) : Doc.conditionalGroup(arms));
         }
         // A chain that must fan ONLY to preserve an inter-segment {@code //} line comment ({@link ChainCommentLayout#chainHasInterSegmentLineComment})
@@ -2122,6 +2130,13 @@ final class MethodCallChainPrinter {
             && expression.getArgument(0) instanceof LambdaExpr lambdaExpr
             && lambdaExpr.getExpressionBody().isPresent()
             && !sourceShapePolicy.hasContainedComments(lambdaExpr);
+    }
+
+    private boolean containsMultiStatementLambda(Expression expression) {
+        return expression.findFirst(
+            LambdaExpr.class,
+            lambda -> lambda.getBody() instanceof BlockStmt block && block.getStatements().size() > 1
+        ).isPresent();
     }
 
     private boolean methodCallSegmentHasBlockLambdaArgument(MethodCallExpr expression) {

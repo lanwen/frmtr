@@ -190,7 +190,7 @@ To format this checkout with the current formatter implementation, use the root 
 ./gradlew frmtrSelfFormat
 ```
 
-These tasks run `:frmtr-cli` from the current checkout in a single Gradle invocation. They dogfood the formatter engine, tooling runner, and CLI over this checkout while excluding `frmtr-core/src/test/resources/format`; `frmtrSelfCheck` prints unified diffs for changed files, and `frmtrSelfFormat` uses `--write --verify` so self-formatting refuses non-equivalent rewrites. Gradle plugin behavior stays covered by `:frmtr-gradle-plugin` functional tests.
+These tasks run `:frmtr-cli` from the current checkout in a single Gradle invocation. They dogfood the formatter engine, tooling runner, and CLI over this checkout while excluding `frmtr-core/src/test/resources/format`; `frmtrSelfCheck` prints unified diffs for changed files, and `frmtrSelfFormat` uses `--write --verify` so self-formatting refuses rewrites that change the AST or lose a comment. Gradle plugin behavior stays covered by `:frmtr-gradle-plugin` functional tests.
 
 Review the produced Java diff and run tests before committing it; the formatter source contains embedded Java fixtures, so self-formatting can expose formatter bugs rather than producing a purely mechanical style diff.
 
@@ -230,13 +230,13 @@ Format selectors in place:
 ./gradlew :frmtr-cli:run --args='--write "src/**/*.java,examples/*.java"'
 ```
 
-Format selectors in place with the write-time AST-equivalence safety valve:
+Format selectors in place with verification:
 
 ```bash
 ./gradlew :frmtr-cli:run --args='--write --verify "src/**/*.java,examples/*.java"'
 ```
 
-Assert AST-equivalence read-only — format each file in memory and verify, writing nothing (exit 3 on a violation):
+Verify formatting in memory (exit 3 on a violation):
 
 ```bash
 ./gradlew :frmtr-cli:run --args='--check --verify "src/**/*.java,examples/*.java"'
@@ -263,8 +263,8 @@ Exclude generated or fixture sources from a broad selector:
 | --- | --- |
 | `--check` | Checks formatting without changing files. This is the default mode. |
 | `--write` | Formats files in place and prints a processed summary. |
-| `--write --verify` | Like `--write`, but re-parses each formatted file and refuses to overwrite it when the result is not AST-equivalent to the input. |
-| `--check --verify` | Like `--check`, but also re-parses each in-memory formatted result and asserts AST-equivalence. Read-only: it reports would-change and writes nothing, exiting 3 if any file's output is not AST-equivalent. Additionally emits informational stderr warnings for breakable output lines that still exceed the configured line width (does not affect the exit code). |
+| `--write --verify` | Like `--write`, but re-parses each formatted file and refuses to overwrite it when the result changes the AST, loses a comment, or fails to parse. |
+| `--check --verify` | Like `--check`, but also re-parses each in-memory formatted result and checks AST-equivalence and comment preservation. Reports formatting differences and exits 3 on a verification failure. Additionally emits informational stderr warnings for breakable output lines that still exceed the configured line width (does not affect the exit code). |
 | `<selector>` (no `--check`/`--write`) | Prints formatted output to stdout without changing files. With multiple matched files, each is preceded by a `==> path <==` header (stdout aggregate mode). |
 | `--stdin` | Reads Java source from stdin and writes formatted source to stdout. |
 | `--stdin --check` | Compares piped source against formatter output. |
@@ -274,13 +274,10 @@ Exclude generated or fixture sources from a broad selector:
 For multi-file runs, `--check` and `--write` continue after formatter failures and render outlined diagnostics with
 line-numbered JavaParser source context when available.
 
-`--verify` is an opt-in safety valve, off by default and valid with `--write` or `--check`; the CLI rejects it in stdin,
-explain, and print modes (and standalone, without `--write` or `--check`). When enabled, each file's formatted output is
-re-parsed and compared structurally to the input. Under `--write`, a non-AST-equivalent result leaves that file
-untouched and reports it as a failure instead of overwriting it. Under `--check`, formatting happens in memory only:
-nothing is ever written, the file is reported as would-change like a normal check, and a non-AST-equivalent result is a
-verify violation (exit 3). Verification doubles parse cost, which is why it stays off by default. The Gradle plugin does
-not yet have an equivalent flag.
+Use `--verify` with `--write` or `--check` to re-parse formatted output, compare the ASTs, and check that all input comments survive.
+Under `--write`, a verification failure leaves the file untouched and exits 3.
+Under `--check`, verification runs in memory and exits 3 on a failure.
+Verification runs by default when the Gradle plugin formats Java files.
 
 `--check --verify` also scans each file's formatted output and prints informational warnings to stderr for lines that
 both exceed the configured line width and still contain a breakable construct the formatter could have split further
@@ -296,7 +293,7 @@ stays machine-readable, and the warnings never change the exit code.
 | `0` | Success: all files clean / written / verified, or no files matched. |
 | `1` | Would change (check modes only): files need formatting, with no failures. |
 | `2` | Parse failure, IO error, or usage/config error: the run could not be completed. |
-| `3` | Verify violation: a cleanly-parsed file's formatted output was not AST-equivalent to the input (or did not re-parse) — a formatter bug. |
+| `3` | Verify violation. The formatted output changed the AST, lost an input comment, or failed to parse. |
 
 When a run produces a mix of outcomes, the highest-severity code wins: `3 > 2 > 1 > 0`. Usage and configuration errors
 stay `2`; there is no separate usage code. The breakable over-width-line warnings emitted under `--check --verify` are

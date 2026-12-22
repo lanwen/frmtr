@@ -33,7 +33,7 @@ public final class FrmtrSession {
     }
 
     /**
-     * Formats one Java source and, for cleanly-parsed input, verifies the result is AST-equivalent to the input.
+     * Formats one Java source and, for cleanly-parsed input, verifies AST-equivalence and comment preservation.
      *
      * <p>This is the opt-in write-time safety valve: on a mismatch the underlying formatter throws a non-internal
      * {@link FormatterException}, which {@link #formatterCall} passes through unchanged so callers receive a clean

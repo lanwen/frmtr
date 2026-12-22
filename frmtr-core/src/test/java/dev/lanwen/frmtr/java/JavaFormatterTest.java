@@ -66,6 +66,47 @@ final class JavaFormatterTest {
     }
 
     @Test
+    void verificationRefusesToDropOneCopyOfARepeatedComment() {
+        JavaFormatter formatter = new JavaFormatter(FormatterOptions.defaults());
+        CompilationUnit input = parse(
+            """
+            class Demo {
+                int first; // required
+                int second; // required
+            }
+            """
+        );
+
+        FormatterException exception = catchThrowableOfType(
+            FormatterException.class,
+            () -> formatter.assertOutputEquivalentOrThrow(
+                input,
+                "class Demo { int first; // required\n int second; }"
+            )
+        );
+
+        assertThat(exception).isNotNull();
+        assertThat(exception.verifyViolation()).isTrue();
+        assertThat(exception.getMessage()).contains("missing a comment");
+    }
+
+    @Test
+    void verificationAcceptsReindentationOfDocumentationComments() {
+        JavaFormatter formatter = new JavaFormatter(FormatterOptions.defaults());
+        String source = """
+            class Demo {
+            /**
+              Documents a request.
+              @return a result
+            */
+            int execute() { return 1; }
+            }
+            """;
+
+        assertThat(formatter.formatVerified(source)).isEqualTo(formatter.format(source));
+    }
+
+    @Test
     void ordinaryParseFailureIsNotMarkedAsVerifyViolation() {
         JavaFormatter formatter = new JavaFormatter(
             FormatterOptions.defaults().withParseErrorBehavior(FormatterOptions.ParseErrorBehavior.FAIL)

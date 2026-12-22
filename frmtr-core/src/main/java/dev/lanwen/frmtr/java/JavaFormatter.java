@@ -94,8 +94,8 @@ public final class JavaFormatter {
     }
 
     /**
-     * Formats {@code source} and, for cleanly-parsed input, always verifies the result is AST-equivalent before
-     * returning it (the write-time {@code --verify} safety valve).
+     * Formats {@code source} and, for cleanly-parsed input, verifies AST-equivalence and comment
+     * preservation before returning it (the write-time {@code --verify} safety valve).
      *
      * <p>Unlike {@link #format(String)}, verification here is independent of the {@code dev.lanwen.frmtr.debug.verify}
      * toggle: a caller who asks for {@code formatVerified} is opting in to the re-parse cost and the graceful refusal in
@@ -132,7 +132,7 @@ public final class JavaFormatter {
     private record FormattedSource(Optional<JavaParseResult> parseResult, String output) {}
 
     /**
-     * Throws a non-internal {@link FormatterException} when {@code formatted} is not AST-equivalent to {@code inputUnit}.
+     * Throws a non-internal {@link FormatterException} when output changes the AST or loses an input comment.
      *
      * <p>The verify safety valve's decision seam, kept package-private so the refusal logic can be unit-tested without
      * round-tripping the whole formatter. The equivalence contract — which differences are trivia and which are genuine
@@ -150,6 +150,12 @@ public final class JavaFormatter {
         AstEquivalence.describeDifference(inputUnit, outputResult.compilationUnit()).ifPresent(difference -> {
             throw FormatterException.verifyViolation(
                 "frmtr verify: formatted output is not AST-equivalent to the input — " + difference
+            );
+        });
+        CommentPreservation.firstMissing(inputUnit, outputResult.compilationUnit()).ifPresent(token -> {
+            String location = token.getRange().map(range -> " at line " + range.begin.line).orElse("");
+            throw FormatterException.verifyViolation(
+                "frmtr verify: formatted output is missing a comment from the input" + location
             );
         });
     }

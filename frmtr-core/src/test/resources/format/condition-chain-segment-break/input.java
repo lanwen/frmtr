@@ -12,6 +12,18 @@ class RoutingGuard {
         }
     }
 
+    void advancesRollout() {
+        do {
+            advance();
+        } while (deploymentPlan.currentRolloutStage().targetRegion().identifier().equals(FALLBACK_ROUTING_ZONE_IDENTIFIER));
+    }
+
+    void updatesRollout() {
+        synchronized (deploymentPlan.currentRolloutStage().targetRegion().identifier().equals(FALLBACK_ROUTING_ZONE_IDENTIFIER)) {
+            advance();
+        }
+    }
+
     void staysFlatForShortChain(RequestContext ctx) {
         if (deploymentPlan.currentRolloutStage().equals(FALLBACK_STAGE)) {
             useFallback();

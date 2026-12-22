@@ -330,6 +330,13 @@ flat on the arrow line (`LambdaBodyChainFanLayout.huggedObjectCreationRootStaysF
 land its close at the enclosing call's column and stack ambiguous `)` lines, so the argument list breaks instead and
 the lambda re-derives the same hug one indent deeper, keeping every close at a distinct column.
 
+A fanned receiver can share its opening line with a first selector that takes one nested call with simple arguments.
+The renderer ranks the attached and detached openers while keeping the selector's broken argument and closer at the same indentation.
+A short factory chain with this first selector offers flat and fanned shapes at the rendered column.
+
+For a chain in an `if`, `while`, `do-while`, or `synchronized` condition, the condition printer can keep the chain head beside the keyword and split at a selector.
+The packed shape competes with the parenthesized fallback using the surrounding delimiters and the rendered column.
+
 The chain family is the largest cluster in the `java` package: `MethodCallChainPrinter` and `MethodCallPrinter` are the
 entry points; `ChainFanLayout` holds the break-rule registries and fan builders; `ChainSegmentRenderer` renders the
 individual `.selector(args)` links (flat, width-broken, force-broken, comment/lambda-carrying, root-close-attached) and

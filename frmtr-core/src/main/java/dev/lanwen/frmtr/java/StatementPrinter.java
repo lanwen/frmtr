@@ -335,7 +335,7 @@ final class StatementPrinter {
             case TryStmt tryStmt -> tryStatementLayout.tryStatement(tryStmt);
             case SynchronizedStmt synchronizedStmt -> Doc.concat(
                 Doc.text("synchronized "),
-                controlConditions.controlCondition(synchronizedStmt.getExpression(), ") {}"),
+                controlConditions.controlCondition(synchronizedStmt.getExpression(), "synchronized ", " {}"),
                 Doc.text(" "),
                 blockRenderer.format(synchronizedStmt.getBody(), LayoutContext.root())
             );

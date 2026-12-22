@@ -185,7 +185,7 @@ final class SwitchPrinter {
             return Doc.concat(
                 prefix,
                 Doc.text("switch "),
-                controlConditions.controlCondition(statement.getSelector(), ") {}"),
+                controlConditions.controlCondition(statement.getSelector()),
                 switchBlockPrefix(selectorTrailingLineComment),
                 Doc.text("{"),
                 Doc.HARD_LINE,
@@ -195,7 +195,7 @@ final class SwitchPrinter {
         return Doc.concat(
             prefix,
             Doc.text("switch "),
-            controlConditions.controlCondition(statement.getSelector(), ") {}"),
+            controlConditions.controlCondition(statement.getSelector()),
             switchBlockPrefix(selectorTrailingLineComment),
             switchBlock(statement, statement.getEntries())
         );
@@ -235,7 +235,7 @@ final class SwitchPrinter {
         Doc selectorTrailingLineComment = selectorTrailingLineComment(expression.getSelector());
         return Doc.concat(
             Doc.text("switch "),
-            controlConditions.controlCondition(expression.getSelector(), ") {}"),
+            controlConditions.controlCondition(expression.getSelector()),
             switchBlockPrefix(selectorTrailingLineComment),
             switchBlock(expression, expression.getEntries())
         );

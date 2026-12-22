@@ -711,14 +711,10 @@ final class MethodCallChainPrinter {
                 // the source-neutral `chainFanOut` builder (the early canonical-fan route below), not the imperative
                 // ladder downstream.
                 && !chainBreaksByRule(analysis)
-                // A trivial-receiver three-selector chain or a static/factory-rooted two-selector chain
-                // ({@link ChainFanLayout#chainIsWidthDrivenFan}) picks flat vs. fan via a {@code conditionalGroup} at
-                // the real rendered column. The flat probe below is column-blind (e.g. unaware of a lambda-body
-                // position), so skip it and let the {@code conditionalGroup} decide. Other width-driven counts are
-                // exempt: they predate this change and pass through the flat probe correctly in the contexts that
-                // existed before.
+                // These families let the renderer rank flat and fanned shapes at the live column.
                 && !(chainRootIsTrivialReceiver(expression) && analysis.calls().size() == 3)
                 && !(methodChainPlanner.promotesFirstCall(analysis.root()) && analysis.calls().size() == 3)
+                && !chainFan.factoryRootHasAttachableNestedCall(analysis)
                 && !rootObjectCreationNeedsBreak
                 // The stay-flat probe must measure the chain at the same line position it will actually occupy. When the
                 // chain shares its line with a prefix (an assignment target plus operator, an initializer name, etc.) the

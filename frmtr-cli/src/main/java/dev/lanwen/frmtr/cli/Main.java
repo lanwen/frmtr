@@ -166,12 +166,6 @@ public final class Main implements Callable<Integer> {
     )
     FormatterOptions.ParseErrorBehavior parseErrorBehavior;
 
-    @Option(
-        names = "--keep-arrow-expressions-on-one-line",
-        description = "Keep eligible switch rule and lambda expression bodies on one line even if they exceed the target width."
-    )
-    boolean keepArrowExpressionsOnOneLine;
-
     @Parameters(
         arity = "0..*",
         paramLabel = "SELECTOR",
@@ -327,8 +321,7 @@ public final class Main implements Callable<Integer> {
     private FormatterOptions formatterOptions() {
         FormatterOptions options = FormatterOptions.defaults()
                 .withJavaLanguageLevel(javaLanguageLevel)
-                .withParseErrorBehavior(parseErrorBehavior)
-                .withKeepArrowExpressionsOnOneLine(keepArrowExpressionsOnOneLine);
+                .withParseErrorBehavior(parseErrorBehavior);
         if (lineWidth != null) {
             options = options.withLineWidth(lineWidth);
         }

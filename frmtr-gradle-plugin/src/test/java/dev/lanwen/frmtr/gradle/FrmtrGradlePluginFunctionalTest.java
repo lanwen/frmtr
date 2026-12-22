@@ -85,50 +85,6 @@ final class FrmtrGradlePluginFunctionalTest {
     }
 
     @Test
-    void keepsLongArrowExpressionsOnOneLineInFormatAndCheck() {
-        writeSettings();
-        writeBuildFile(
-            """
-                plugins {
-                    java
-                    id("dev.lanwen.frmtr")
-                }
-
-                frmtr {
-                    java {
-                        lineWidth = 80
-                        keepArrowExpressionsOnOneLine = true
-                    }
-                }
-                """
-        );
-        String path = "src/main/java/demo/EventMatcher.java";
-        write(
-            path,
-            """
-                package demo;
-
-                class EventMatcher {
-                    java.util.function.Predicate<String> matcher() {
-                        return event -> event.equalsIgnoreCase(
-                            "com.example.fulfillment.shipment.customerDeliveryWindowRecalculated"
-                        );
-                    }
-                }
-                """
-        );
-
-        gradle("frmtrFormat").build();
-
-        assertThat(read(path)).contains(
-            """
-                        return event -> event.equalsIgnoreCase("com.example.fulfillment.shipment.customerDeliveryWindowRecalculated");
-                """.stripLeading()
-        );
-        assertThat(gradle("frmtrCheck").build().task(":frmtrJavaCheck").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
-    }
-
-    @Test
     void javaCheckReportsRunnerProgressAtInfoLevel() {
         writeSettings();
         writeBuildFile(

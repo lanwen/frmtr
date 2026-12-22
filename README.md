@@ -263,8 +263,8 @@ Exclude generated or fixture sources from a broad selector:
 | --- | --- |
 | `--check` | Checks formatting without changing files. This is the default mode. |
 | `--write` | Formats files in place and prints a processed summary. |
-| `--write --verify` | Like `--write`, but re-parses each formatted file and refuses to overwrite it when the result changes the AST, loses a comment, or fails to parse. |
-| `--check --verify` | Like `--check`, but also re-parses each in-memory formatted result and checks AST-equivalence and comment preservation. Reports formatting differences and exits 3 on a verification failure. Additionally emits informational stderr warnings for breakable output lines that still exceed the configured line width (does not affect the exit code). |
+| `--write --verify` | Like `--write`, but re-parses formatted output for cleanly parsed input and refuses to overwrite it when the result changes the AST, loses a comment, or fails to parse. |
+| `--check --verify` | Like `--check`, but also re-parses in-memory formatted output for cleanly parsed input and checks AST-equivalence and comment preservation. Reports formatting differences and exits 3 on a verification failure. Additionally emits informational stderr warnings for breakable output lines that still exceed the configured line width (does not affect the exit code). |
 | `<selector>` (no `--check`/`--write`) | Prints formatted output to stdout without changing files. With multiple matched files, each is preceded by a `==> path <==` header (stdout aggregate mode). |
 | `--stdin` | Reads Java source from stdin and writes formatted source to stdout. |
 | `--stdin --check` | Compares piped source against formatter output. |
@@ -274,7 +274,7 @@ Exclude generated or fixture sources from a broad selector:
 For multi-file runs, `--check` and `--write` continue after formatter failures and render outlined diagnostics with
 line-numbered JavaParser source context when available.
 
-Use `--verify` with `--write` or `--check` to re-parse formatted output, compare the ASTs, and check that all input comments survive.
+Use `--verify` with `--write` or `--check` to re-parse formatted output, compare the ASTs, and check that all input comments survive. Verification is skipped for partially parsed input.
 Under `--write`, a verification failure leaves the file untouched and exits 3.
 Under `--check`, verification runs in memory and exits 3 on a failure.
 Verification runs by default when the Gradle plugin formats Java files.

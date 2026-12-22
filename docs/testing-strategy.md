@@ -27,8 +27,18 @@ The test suite covers:
 
 ## Golden Fixtures
 
-Golden resources live under `frmtr-core/src/test/resources/format`, using directory-local companion files such as
-`input.java` and `frmtr-default.output.java`.
+Put each fixture in its own directory under `frmtr-core/src/test/resources/format/`.
+`FrmtrTest` discovers `format/**/input.java` through `@ResourceFixtureSource`, so adding a fixture only requires resource files.
+
+- Put `input.java` and at least one `frmtr-<variant>.output.java` in the same directory.
+- Use `frmtr-default.output.java` for the default configuration.
+  It can be omitted when only named variants exercise the behavior.
+- For every non-default variant, add a matching `frmtr-<variant>.options.properties` sidecar.
+  Specify only options that differ from `FormatterOptions.defaults()`, such as `line-width=40`.
+  The default variant can omit its sidecar.
+
+Name fixture directories for the formatter decision they cover.
+Use realistic Java with meaningful identifiers whose natural lengths exercise the width boundary.
 
 New formatter rules should include golden coverage plus idempotence and reparse checks where practical. Output-changing
 rules should prefer fixture coverage that exercises representative source shape, comments, source spacing, and relevant
@@ -38,34 +48,6 @@ Formatter output regressions should normally be added as `format/**` fixtures in
 assertions. The fixture path keeps output expectations next to source shape and automatically exercises golden output,
 one-pass idempotence, and parse stability through `FrmtrTest`. Inline formatter tests are reserved for public API,
 debug/explain/error behavior, or narrow helper contracts that cannot be expressed as a full-file fixture.
-
-## Semantic-Preservation Property Checks
-
-Beyond the curated golden fixtures, two of the three layers of the semantic-preservation safety net
-([docs/proposals/archived/semantic-preservation-safety-net.md](proposals/archived/semantic-preservation-safety-net.md),
-roadmap B3) run inside this suite and verify correctness without anyone having written a fixture for the bug:
-
-- **AST-equivalence verify mode (layer 1):** the `dev.lanwen.frmtr.debug.verify` system property (on for the whole
-  `frmtr-core` test suite) makes `JavaFormatter.format` re-parse its own output and assert structural equivalence to the
-  input via `AstEquivalence`, so every formatted fixture is also meaning-checked.
-- **Idempotence + semantic-preservation property test (layer 2):** `IdempotencePropertyTest` runs over a corpus broader
-  than the golden set — every fixture input verbatim, two parse-preserving whitespace perturbations of each (token-stream
-  rewrites that never touch literal or comment content), and diverse hand-written snippets. It asserts one-pass
-  idempotence + AST-equivalence on well-shaped inputs and AST-equivalence + parse-stability on perturbed inputs. It
-  deliberately does **not** assert convergence (`format(perturbed(x)) == format(x)`): the formatter preserves intentional
-  source shape, so equivalent inputs of different shape may format differently. Perturbed shapes that expose genuine
-  defects are excluded as documented findings rather than masked.
-
-The third layer — a real-world OSS corpus check — runs in CI rather than this unit suite; see
-[Real-World Corpus Check](../ARCHITECTURE.md#real-world-corpus-check).
-
-Normal fixtures are discovered by the `@ResourceFixtureSource(glob = "format/**/input.java")` JUnit source extension.
-Each normal fixture must include at least one recognized expected output next to the input:
-`frmtr-default.output.java` for the default configuration or `frmtr-<variant>.output.java` for a named option variant.
-Non-default variants must include a matching `frmtr-<variant>.options.properties` sidecar that overrides only the options
-that differ from `FormatterOptions.defaults()`, such as `line-width=40`. Adding a normal fixture should only require
-adding the directory-local `input.java`, matching `frmtr-*.output.java` files, and sidecars for non-default variants, not
-registering the fixture in a Java list.
 
 `FrmtrTest` also runs a suspicious line-width audit over every formatted fixture output using that fixture variant's
 actual `line-width` option. The audit is intentionally narrower than "no line may exceed the configured width": it
@@ -96,6 +78,34 @@ the expected formatter error for inputs the bundled JavaParser dependency cannot
 Option-changing behavior should be covered by independent frmtr fixtures with behavior-oriented names and expected output
 files, not by compatibility metadata from another formatter. `@format` remains the public require-pragma opt-in marker.
 Active formatter ignore pragmas are `frmtr-ignore`, `frmtr-ignore-start`, and `frmtr-ignore-end`.
+
+## Rewrite fixtures
+
+For Gradle tests of Java rewrites, put Java samples under `frmtr-gradle-plugin/src/test/resources/rewrites/<scenario>/`.
+Keep `input.java`, any companion sources, and the complete `expected.java` for a successful rewrite in the scenario directory.
+Compare successful results byte for byte with their expected files.
+For a failed rewrite, verify that the input stays byte for byte unchanged.
+Keep Gradle configuration, diagnostics, and task assertions in the TestKit tests.
+
+## Semantic-Preservation Property Checks
+
+Beyond the curated golden fixtures, two of the three layers of the semantic-preservation safety net
+([docs/proposals/archived/semantic-preservation-safety-net.md](proposals/archived/semantic-preservation-safety-net.md),
+roadmap B3) run inside this suite and verify correctness without anyone having written a fixture for the bug:
+
+- **AST-equivalence verify mode (layer 1):** the `dev.lanwen.frmtr.debug.verify` system property (on for the whole
+  `frmtr-core` test suite) makes `JavaFormatter.format` re-parse its own output and assert structural equivalence to the
+  input via `AstEquivalence`, so every formatted fixture is also meaning-checked.
+- **Idempotence + semantic-preservation property test (layer 2):** `IdempotencePropertyTest` runs over a corpus broader
+  than the golden set — every fixture input verbatim, two parse-preserving whitespace perturbations of each (token-stream
+  rewrites that never touch literal or comment content), and diverse hand-written snippets. It asserts one-pass
+  idempotence + AST-equivalence on well-shaped inputs and AST-equivalence + parse-stability on perturbed inputs. It
+  deliberately does **not** assert convergence (`format(perturbed(x)) == format(x)`): the formatter preserves intentional
+  source shape, so equivalent inputs of different shape may format differently. Perturbed shapes that expose genuine
+  defects are excluded as documented findings rather than masked.
+
+The third layer — a real-world OSS corpus check — runs in CI rather than this unit suite; see
+[Real-World Corpus Check](../ARCHITECTURE.md#real-world-corpus-check).
 
 ## Absorbed Prettier-Derived Cases
 

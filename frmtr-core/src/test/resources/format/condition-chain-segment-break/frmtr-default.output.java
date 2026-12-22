@@ -8,13 +8,23 @@ class RoutingGuard {
     }
 
     void awaitsFallbackRollout(RequestContext ctx) {
-        while (
-            deploymentPlan.currentRolloutStage()
-                    .targetRegion()
-                    .identifier()
-                    .equals(FALLBACK_ROUTING_ZONE_IDENTIFIER)
-        ) {
+        while (deploymentPlan.currentRolloutStage().targetRegion().identifier()
+                .equals(FALLBACK_ROUTING_ZONE_IDENTIFIER)) {
             useFallback();
+        }
+    }
+
+    void advancesRollout() {
+        do {
+            advance();
+        } while (deploymentPlan.currentRolloutStage().targetRegion().identifier()
+                .equals(FALLBACK_ROUTING_ZONE_IDENTIFIER));
+    }
+
+    void updatesRollout() {
+        synchronized (deploymentPlan.currentRolloutStage().targetRegion().identifier()
+                .equals(FALLBACK_ROUTING_ZONE_IDENTIFIER)) {
+            advance();
         }
     }
 

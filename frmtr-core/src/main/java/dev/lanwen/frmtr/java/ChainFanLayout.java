@@ -10,6 +10,7 @@ import com.github.javaparser.ast.expr.FieldAccessExpr;
 import com.github.javaparser.ast.expr.LambdaExpr;
 import com.github.javaparser.ast.expr.MethodCallExpr;
 import com.github.javaparser.ast.expr.ObjectCreationExpr;
+import com.github.javaparser.ast.expr.TextBlockLiteralExpr;
 import dev.lanwen.frmtr.FormatterOptions;
 import dev.lanwen.frmtr.doc.Doc;
 import dev.lanwen.frmtr.java.MethodCallChainPrinter.MethodCallChainTail;
@@ -183,6 +184,11 @@ final class ChainFanLayout {
             )
         ));
         this.fanShapeRules = BreakRuleRegistry.of(List.of(
+            BreakRule.of(
+                "chain-fan-nested-first-selector",
+                this::canAttachNestedFirstSelector,
+                this::fanWithAttachedNestedCall
+            ),
             BreakRule.of("chain-fan-factory-root-fold", this::fanFoldsFactoryRoot, this::fanFactoryRootFoldLayout),
             BreakRule.of("chain-fan-single-selector", candidate -> candidate.calls().size() == 1, this::fanSingleSelectorLayout),
             BreakRule.of(
@@ -308,7 +314,7 @@ final class ChainFanLayout {
     }
 
     /**
-     * Reports whether a chain is one of the three families that fan by WIDTH rather than by the author's line breaks —
+     * Reports whether a chain is in a family that fans by WIDTH rather than by the author's line breaks —
      * the shapes {@code chainBreaksByRule} does NOT already claim structurally.
      *
      * <ul>
@@ -349,7 +355,25 @@ final class ChainFanLayout {
         if (promotesFirstCall.test(root) && links == 3 && !analysis.hasBlockLambdaArgument()) {
             return true;
         }
-        return rootIsEnclosedFanningChain(root) && links >= 1;
+        return factoryRootHasAttachableNestedCall(analysis) || (rootIsEnclosedFanningChain(root) && links >= 1);
+    }
+
+    boolean factoryRootHasAttachableNestedCall(MethodCallChainSourcePlanner.MethodCallChainAnalysis analysis) {
+        return promotesFirstCall.test(analysis.root())
+            && analysis.calls().size() == 2
+            && !analysis.hasBlockLambdaArgument()
+            && firstSelectorHasAttachableNestedCall(analysis.calls().getFirst());
+    }
+
+    private boolean firstSelectorHasAttachableNestedCall(MethodCallExpr selector) {
+        return firstSelectorAttachPreconditionsMet(selector)
+            && selector.getArguments().size() == 1
+            && selector.getArgument(0) instanceof MethodCallExpr call
+            && call.getScope().map(this::isSimpleLeafArgument).orElse(true)
+            && !call.getArguments().isEmpty()
+            && call.getArguments()
+                    .stream()
+                    .allMatch(argument -> isSimpleLeafArgument(argument) && !(argument instanceof TextBlockLiteralExpr));
     }
 
     /**
@@ -580,6 +604,45 @@ final class ChainFanLayout {
         return fanShapeRules.select(candidate)
             .orElseThrow(() -> new IllegalStateException("no chain-fan shape rule matched"))
             .layout(candidate);
+    }
+
+    private boolean canAttachNestedFirstSelector(ChainFanCandidate candidate) {
+        return candidate.calls().size() >= 2
+            && (chainRootIsTrivialReceiver(candidate.root()) || promotesFirstCall.test(candidate.root()))
+            && firstSelectorHasAttachableNestedCall(candidate.calls().getFirst());
+    }
+
+    /** Keeps the selector's argument and closer at the same indentation in both arms. */
+    private Doc fanWithAttachedNestedCall(ChainFanCandidate candidate) {
+        MethodCallExpr first = candidate.calls().getFirst();
+        List<MethodCallExpr> remaining = candidate.calls().subList(1, candidate.calls().size());
+        Doc tail = Doc.join(Doc.HARD_LINE, methodCallChainSegments.apply(remaining, candidate.tail()));
+        String selector = "." + first.getNameAsString() + "(";
+        Doc flatSelector = attachedFirstSelectorSegment(first);
+        Doc arguments = methodCallArgumentList.render(first.getNameAsString(), first.getArguments(), Doc.LINE);
+        Doc brokenArguments = Doc.concat(
+            Doc.indent(Doc.concat(Doc.HARD_LINE, arguments)),
+            Doc.HARD_LINE,
+            Doc.text(")")
+        );
+        Doc root = fanRootDoc(candidate.root());
+        Doc attached = Doc.concat(
+            root,
+            Doc.conditionalGroup(List.of(
+                flatSelector,
+                Doc.concat(Doc.text(selector), Doc.indent(Doc.indent(brokenArguments)))
+            )),
+            chainContinuation.apply(tail)
+        );
+        Doc detached = Doc.concat(
+            root,
+            chainContinuation.apply(Doc.concat(
+                Doc.conditionalGroup(List.of(flatSelector, Doc.concat(Doc.text(selector), brokenArguments))),
+                Doc.HARD_LINE,
+                tail
+            ))
+        );
+        return Doc.bestFittingFirstLine(List.of(attached, detached), new int[] {1, 0});
     }
 
     /**

@@ -117,12 +117,12 @@ final class ControlConditionPrinter {
         );
     }
 
-    /**
-     * Every comment-bearing route returns before the flat/broken pick, so the pick is comment-free by construction —
-     * the same shape {@link #ifCondition(Expression)} already ranks. {@code closing} is the caller's trailing
-     * literal (for example {@code " {}"}), reserved so the ranking sees the true rendered column.
-     */
-    Doc controlCondition(Expression expression, String closing) {
+    Doc controlCondition(Expression expression) {
+        return controlCondition(expression, "", " {}");
+    }
+
+    /** Packs chain selectors against the keyword and delimiters that share the condition's line. */
+    Doc controlCondition(Expression expression, String prefix, String suffix) {
         if (commentedLogicalCondition(expression)) {
             return brokenCondition(expression);
         }
@@ -135,10 +135,13 @@ final class ControlConditionPrinter {
         }
         String flat = compactWithOwnBlockComment(expression);
         Doc flatCandidate = Doc.text("(" + flat + ")");
-        return Doc.reserving(
-            Doc.conditionalGroup(List.of(flatCandidate, brokenCondition(expression))),
-            closing.length() - 1
-        );
+        Doc generic = brokenCondition(expression);
+        Doc broken = prefix.isEmpty() || expression.getComment().isPresent()
+            ? generic
+            : packedMultiLinkCondition(expression, prefix, suffix)
+                    .map(packed -> Doc.bestFittingFirstLine(List.of(packed, generic), new int[] {1, 0}))
+                    .orElse(generic);
+        return Doc.reserving(Doc.conditionalGroup(List.of(flatCandidate, broken)), suffix.length());
     }
 
     /**
@@ -162,7 +165,7 @@ final class ControlConditionPrinter {
             return brokenCondition(expression);
         }
         String flat = compact.apply(expression);
-        int flatWidth = ifConditionLineWidth(expression, "if (" + flat + ") {}");
+        int flatWidth = conditionLineWidth(expression, "if (" + flat + ") {}");
         if (
             expression instanceof MethodCallExpr methodCall
             && marginPreemptsMultiArgBreak(methodCall, flatWidth)
@@ -206,7 +209,7 @@ final class ControlConditionPrinter {
     private Doc brokenVerdict(Expression expression) {
         List<Doc> alternatives = new ArrayList<>();
         List<Integer> priorities = new ArrayList<>();
-        packedMethodCallChainCondition(expression).ifPresent(chain -> {
+        packedMethodCallChainCondition(expression, "if ", " {}").ifPresent(chain -> {
             alternatives.add(chain);
             priorities.add(3);
         });
@@ -231,13 +234,23 @@ final class ControlConditionPrinter {
      * continuation line, closing the condition's own paren right after it. Empty when the condition is not a
      * method-call chain or has nothing to pack.
      */
-    private Optional<Doc> packedMethodCallChainCondition(Expression expression) {
-        if (!(expression instanceof MethodCallExpr methodCall)) {
+    private Optional<Doc> packedMethodCallChainCondition(Expression expression, String prefix, String suffix) {
+        if (!(expression instanceof MethodCallExpr methodCall) || methodCall.getScope().isEmpty()) {
             return Optional.empty();
         }
         return packedMethodCallChain
-            .apply(methodCall, text -> ifConditionLineWidth(expression, "if (" + text + ") {}"))
-            .map(chain -> Doc.concat(Doc.text("("), chain, Doc.text(")")));
+                .apply(methodCall, text -> conditionLineWidth(expression, prefix + "(" + text + ")" + suffix))
+                .map(chain -> Doc.concat(Doc.text("("), chain, Doc.text(")")));
+    }
+
+    private Optional<Doc> packedMultiLinkCondition(Expression expression, String prefix, String suffix) {
+        if (
+            !(expression instanceof MethodCallExpr methodCall)
+            || methodCall.getScope().filter(MethodCallExpr.class::isInstance).isEmpty()
+        ) {
+            return Optional.empty();
+        }
+        return packedMethodCallChainCondition(expression, prefix, suffix);
     }
 
     private Optional<Doc> complementedMethodCallChainCondition(Expression expression) {
@@ -287,22 +300,9 @@ final class ControlConditionPrinter {
         return split < 0 ? flat : flat.substring(0, split).strip() + " …";
     }
 
-    /**
-     * Measures the flat {@code if (...) {}} line at the indentation it will actually render at, not at the source
-     * column of the condition.
-     *
-     * <p>Deriving the width from {@code range.begin.column} under-measured a tab-indented over-width condition (JavaParser
-     * counts a leading {@code \t} as one column), so it was emitted flat, then genuinely overflowed and broke on pass two
-     * — {@code format(format(x)) != format(x)}. Counting the enclosing block/type nesting through
-     * {@link LayoutWidth#nodeLine} reproduces the rendered indentation regardless of source, so the fit/break decision is
-     * stable across passes. The {@code currentIndentedWidth} floor keeps a condition directly under a member (no enclosing
-     * block) measured against at least one unit.
-     */
-    private int ifConditionLineWidth(Expression expression, String line) {
-        return Math.max(
-            layoutWidth.nodeLine(expression, line),
-            currentIndentedWidth.applyAsInt(line)
-        );
+    /** Measures the condition at its rendered nesting depth, including the caller's surrounding text. */
+    private int conditionLineWidth(Expression expression, String line) {
+        return Math.max(layoutWidth.nodeLine(expression, line), currentIndentedWidth.applyAsInt(line));
     }
 
     private Doc brokenCondition(Expression expression) {

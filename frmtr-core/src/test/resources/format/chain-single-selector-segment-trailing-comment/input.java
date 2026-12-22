@@ -9,12 +9,22 @@ class SessionReplayFixtureTest {
         );
     }
 
+    void loadsExpectedOwnerWithCommentOnFollowingLine() throws Exception {
+        mockEndpoint("mock:sessions").expectedBodiesReceived(
+            ResourceLoader
+                    .loadText(
+                        ResourceLoader.resolveMandatoryResourceAsInputStream(
+                            context, "org/example/registry/session/expected-owner.json"
+                        )
+                    )
+                    .trim()
+            // Remove the last newline added by loadText()
+        );
+    }
+
     void loadsExpectedOwnerWithoutTrailingComment() throws Exception {
         mockEndpoint("mock:sessions").expectedBodiesReceived(
-                ResourceLoader.loadText(
-                        ResourceLoader.resolveMandatoryResourceAsInputStream(
-                                context, "org/example/registry/session/expected-owner.json"))
-                        .trim()
+                ResourceLoader.loadText(ResourceLoader.resolveMandatoryResourceAsInputStream(context, "org/example/registry/session/expected-owner.json")).trim()
         );
     }
 

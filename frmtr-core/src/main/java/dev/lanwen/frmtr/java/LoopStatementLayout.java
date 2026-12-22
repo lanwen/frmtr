@@ -325,13 +325,13 @@ final class LoopStatementLayout {
         if (commentedBody.isPresent()) {
             return Doc.concat(
                 Doc.text("while "),
-                controlConditions.controlCondition(statement.getCondition(), ") {}"),
+                controlConditions.controlCondition(statement.getCondition(), "while ", " {}"),
                 commentedBody.orElseThrow()
             );
         }
         Doc whileHeader = Doc.concat(
             Doc.text("while "),
-            controlConditions.controlCondition(statement.getCondition(), ") {}")
+            controlConditions.controlCondition(statement.getCondition(), "while ", " {}")
         );
         return bracelessLoopBody(statement, statement.getCondition(), whileHeader, statement.getBody());
     }
@@ -420,10 +420,16 @@ final class LoopStatementLayout {
                 trailing
             );
         }
+        String conditionPrefix = "while ";
+        if (statement.getBody().isBlockStmt()) {
+            conditionPrefix = "} while ";
+        } else if (!bracelessDoBodyBroke && statement.getBody().isExpressionStmt()) {
+            conditionPrefix = "do " + compact.apply(statement.getBody().asExpressionStmt().getExpression()) + "; while ";
+        }
         return Doc.concat(
             lead,
             Doc.text("while "),
-            controlConditions.controlCondition(statement.getCondition(), ") {}"),
+            controlConditions.controlCondition(statement.getCondition(), conditionPrefix, ";"),
             Doc.text(";"),
             trailing
         );

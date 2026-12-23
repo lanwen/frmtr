@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-23
+
+### Formatting changes
+
+No formatting changes are documented for this release.
+
+### Other merged pull requests
+
+- `docs` docs: streamline agent guidance ([#671](https://github.com/lanwen/frmtr/pull/671))
+
 ## [0.3.1] - 2026-12-22
 
 ### Formatting changes
@@ -820,7 +830,8 @@ Exclude the formatting commit from blame with `.git-blame-ignore-revs`. [README 
   argument-list path.
 - Preserved broken wrapping for over-wide nested string-concatenation arguments in method calls.
 
-[Unreleased]: https://github.com/lanwen/frmtr/compare/v0.3.1...main
+[Unreleased]: https://github.com/lanwen/frmtr/compare/v0.3.2...main
+[0.3.2]: https://github.com/lanwen/frmtr/releases/tag/v0.3.2
 [0.3.1]: https://github.com/lanwen/frmtr/releases/tag/v0.3.1
 [0.3.0]: https://github.com/lanwen/frmtr/releases/tag/v0.3.0
 [0.2.1]: https://github.com/lanwen/frmtr/releases/tag/v0.2.1

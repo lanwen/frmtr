@@ -82,9 +82,13 @@ Active formatter ignore pragmas are `frmtr-ignore`, `frmtr-ignore-start`, and `f
 ## Rewrite fixtures
 
 For Gradle tests of Java rewrites, put Java samples under `frmtr-gradle-plugin/src/test/resources/rewrites/<scenario>/`.
-Keep `input.java`, any companion sources, and the complete `expected.java` for a successful rewrite in the scenario directory.
-Compare successful results byte for byte with their expected files.
-For a failed rewrite, verify that the input stays byte for byte unchanged.
+Keep inputs, companion sources, and complete expected outputs in that flat scenario directory.
+Use `input.java` and `expected.java` for a single-file rewrite, or add descriptive names for extra inputs or alternate outputs.
+Declare each file in `RewriteFixtures` and use those declarations to set up the TestKit projects and assert their results.
+Pair each successful rewrite input with an expected file in the same scenario and call `assertRewritten` to compare the complete files byte for byte.
+Call `assertUnchanged` after a failed rewrite to compare the file with its original input.
+Reuse source declarations for shared companion files.
+The coverage workflow runs the lightweight `RewriteFixturesTest`, which reports missing and undeclared files without launching TestKit builds.
 Keep Gradle configuration, diagnostics, and task assertions in the TestKit tests.
 
 ## Semantic-Preservation Property Checks

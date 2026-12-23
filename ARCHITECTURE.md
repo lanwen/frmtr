@@ -520,7 +520,8 @@ The suite is module-scoped:
 - **`:frmtr-cli`** — selectors, discovery, ignore handling, stream modes, summaries, diagnostics, option validation,
   exit codes.
 - **`:frmtr-gradle-plugin`** — TestKit functional coverage for task registration, defaults, lifecycle, progress logging, filters, and language-level inference.
-  Rewrite tests load Java inputs and expected outputs from `src/test/resources/rewrites` and compare the complete files.
+  Rewrite tests share typed source and expected output declarations and compare complete files under `src/test/resources/rewrites`.
+  The coverage workflow runs a structural check for missing and undeclared rewrite files.
 - **`:frmtr-native-image-support`** / **`:frmtr-cli:nativeTest`** — reflection-registration coverage and explicit
   native-image compatibility checks.
 

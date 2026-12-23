@@ -1,6 +1,6 @@
 name: Coverage
 
-# Runs the full test suite with JaCoCo on every push to main and every PR.
+# Runs core tests with JaCoCo and validates Gradle rewrite fixtures on pushes and PRs to main.
 # Posts a coverage summary comment on the PR (updated in place on re-push).
 # Fails if overall instruction coverage drops below 80% or changed-line
 # coverage drops below 80%.
@@ -36,8 +36,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6.3.0
 
-      - name: Run tests and generate coverage report
-        run: ./gradlew :frmtr-core:test :frmtr-core:jacocoTestReport
+      - name: Run core tests, generate coverage, and validate rewrite fixtures
+        run: >-
+          ./gradlew :frmtr-core:test :frmtr-core:jacocoTestReport
+          :frmtr-gradle-plugin:test --tests 'dev.lanwen.frmtr.gradle.RewriteFixturesTest'
 
       - name: Upload HTML report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

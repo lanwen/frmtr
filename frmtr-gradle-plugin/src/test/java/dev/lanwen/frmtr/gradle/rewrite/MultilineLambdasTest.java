@@ -1,8 +1,18 @@
 package dev.lanwen.frmtr.gradle.rewrite;
 
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.LAMBDA_CALLBACK;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.LAMBDA_DEPENDENCY;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.LAMBDA_LOCAL;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.LAMBDA_LOCAL_DELIVERY;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.LAMBDA_LOCAL_SHIPPING;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.LAMBDA_MISSING_TYPE;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.LAMBDA_OVERLOADS;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.LAMBDA_OVERLOADS_DELIVERY;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.LAMBDA_SOURCE_RELEASE;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.LAMBDA_VOID_CALLBACK;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.LAMBDA_VOID_DEPENDENCY;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import dev.lanwen.frmtr.gradle.RewriteFixtures;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -47,25 +57,25 @@ final class MultilineLambdasTest {
     @Test
     void preservesReturnValuesAndOverloadsAndLeavesShortBodiesAlone() throws IOException {
         Path delivery = javaFile.resolveSibling("Delivery.java");
-        RewriteFixtures.copy("lambda-overloads/Delivery.java", delivery);
-        RewriteFixtures.copy("lambda-overloads/input.java", javaFile);
+        LAMBDA_OVERLOADS_DELIVERY.copyTo(delivery);
+        LAMBDA_OVERLOADS.copyTo(javaFile);
 
         gradle("frmtrFormat", "compileJava").build();
 
-        assertThat(javaFile).hasBinaryContent(RewriteFixtures.read("lambda-overloads/expected.java"));
-        assertThat(delivery).hasBinaryContent(RewriteFixtures.read("lambda-overloads/Delivery.java"));
+        LAMBDA_OVERLOADS.assertRewritten(javaFile);
+        LAMBDA_OVERLOADS_DELIVERY.assertUnchanged(delivery);
         gradle("frmtrCheck").build();
     }
 
     @Test
     void reportsMissingAttributionWithoutChangingTheFile() throws IOException {
-        RewriteFixtures.copy("lambda-missing-type/input.java", javaFile);
+        LAMBDA_MISSING_TYPE.copyTo(javaFile);
 
         assertThat(gradle("frmtrFormat").buildAndFail().getOutput())
                 .contains("LambdaExample.java")
                 .contains("multiline lambda at line 4")
                 .contains("MissingCallback");
-        assertThat(javaFile).hasBinaryContent(RewriteFixtures.read("lambda-missing-type/input.java"));
+        LAMBDA_MISSING_TYPE.assertUnchanged(javaFile);
     }
 
     @Test
@@ -80,35 +90,34 @@ final class MultilineLambdasTest {
             }
             """
         );
-        RewriteFixtures.copy("lambda-source-release/input.java", javaFile);
+        LAMBDA_SOURCE_RELEASE.copyTo(javaFile);
 
         assertThat(gradle("frmtrFormat").buildAndFail().getOutput())
                 .contains("Cannot brace multiline lambda")
                 .contains("getFirst()");
-        assertThat(javaFile).hasBinaryContent(RewriteFixtures.read("lambda-source-release/input.java"));
+        LAMBDA_SOURCE_RELEASE.assertUnchanged(javaFile);
     }
 
     @Test
     void buildsCallbackDependencyOnCleanAndChangedBuilds() throws IOException {
         configureModelDependency();
         Path callback = modelCallback();
-        String fixture = "lambda-project-dependency/";
-        RewriteFixtures.copy(fixture + "Callback.java", callback);
-        RewriteFixtures.copy(fixture + "input.java", javaFile);
+        LAMBDA_CALLBACK.copyTo(callback);
+        LAMBDA_DEPENDENCY.copyTo(javaFile);
 
         var clean = gradle("frmtrFormat").build();
 
         assertThat(clean.task(":model:compileJava").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
         assertThat(clean.task(":compileJava")).isNull();
-        assertThat(javaFile).hasBinaryContent(RewriteFixtures.read(fixture + "expected.java"));
+        LAMBDA_DEPENDENCY.assertRewritten(javaFile);
 
-        RewriteFixtures.copy(fixture + "VoidCallback.java", callback);
-        RewriteFixtures.copy(fixture + "input.java", javaFile);
+        LAMBDA_VOID_CALLBACK.copyTo(callback);
+        LAMBDA_VOID_DEPENDENCY.copyTo(javaFile);
 
         var changed = gradle("frmtrFormat").build();
 
         assertThat(changed.task(":model:compileJava").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
-        assertThat(javaFile).hasBinaryContent(RewriteFixtures.read(fixture + "expected-void.java"));
+        LAMBDA_VOID_DEPENDENCY.assertRewritten(javaFile);
     }
 
     @Test
@@ -116,12 +125,12 @@ final class MultilineLambdasTest {
         Path buildFile = project.resolve("build.gradle.kts");
         Files.writeString(buildFile, Files.readString(buildFile)
                 + "\ntasks.compileJava { options.compilerArgs.add(\"--enable-preview\") }\n");
-        RewriteFixtures.copy("lambda-source-release/input.java", javaFile);
+        LAMBDA_SOURCE_RELEASE.copyTo(javaFile);
 
         assertThat(gradle("frmtrFormat").buildAndFail().getOutput())
                 .contains("Java lambda rewrites for :compileJava")
                 .contains("--enable-preview");
-        assertThat(javaFile).hasBinaryContent(RewriteFixtures.read("lambda-source-release/input.java"));
+        LAMBDA_SOURCE_RELEASE.assertUnchanged(javaFile);
     }
 
     @Test
@@ -129,54 +138,51 @@ final class MultilineLambdasTest {
         Path buildFile = project.resolve("build.gradle.kts");
         Files.writeString(buildFile, Files.readString(buildFile)
                 + "\ntasks.compileJava { sourceCompatibility = \"17\" }\n");
-        RewriteFixtures.copy("lambda-source-release/input.java", javaFile);
+        LAMBDA_SOURCE_RELEASE.copyTo(javaFile);
 
         assertThat(gradle("frmtrFormat").buildAndFail().getOutput())
                 .contains("source compatibility that differs from the Java toolchain without options.release");
-        assertThat(javaFile).hasBinaryContent(RewriteFixtures.read("lambda-source-release/input.java"));
+        LAMBDA_SOURCE_RELEASE.assertUnchanged(javaFile);
     }
 
     @Test
     void prefersSecondaryLocalSourceTypesOverMatchingDependencyClasses() throws IOException {
         configureModelDependency();
-        RewriteFixtures.copy("lambda-project-dependency/VoidCallback.java", modelCallback());
-        String fixture = "lambda-secondary-type/";
+        LAMBDA_VOID_CALLBACK.copyTo(modelCallback());
         Path caller = javaFile.getParent().resolve("model/Delivery.java");
-        RewriteFixtures.copy(fixture + "Delivery.java", caller);
-        RewriteFixtures.copy(fixture + "Shipping.java", caller.resolveSibling("Shipping.java"));
+        LAMBDA_LOCAL.copyTo(caller);
+        LAMBDA_LOCAL_SHIPPING.copyTo(caller.resolveSibling("Shipping.java"));
 
         gradle("frmtrFormat", "compileJava").build();
 
-        assertThat(caller).hasBinaryContent(RewriteFixtures.read(fixture + "expected.java"));
+        LAMBDA_LOCAL.assertRewritten(caller);
     }
 
     @Test
     void prefersLocalSourceTypesOverMatchingDependencyClasses() throws IOException {
         configureModelDependency();
-        RewriteFixtures.copy("lambda-project-dependency/VoidCallback.java", modelCallback());
-        String fixture = "lambda-secondary-type/";
+        LAMBDA_VOID_CALLBACK.copyTo(modelCallback());
         Path caller = javaFile.getParent().resolve("model/Delivery.java");
-        RewriteFixtures.copy(fixture + "Delivery.java", caller);
-        RewriteFixtures.copy("lambda-project-dependency/Callback.java", caller.resolveSibling("Callback.java"));
+        LAMBDA_LOCAL.copyTo(caller);
+        LAMBDA_CALLBACK.copyTo(caller.resolveSibling("Callback.java"));
 
         gradle("frmtrFormat", "compileJava").build();
 
-        assertThat(caller).hasBinaryContent(RewriteFixtures.read(fixture + "expected.java"));
+        LAMBDA_LOCAL.assertRewritten(caller);
     }
 
     @Test
     void refusesDuplicatePeerTypesAcrossLocalSourceSets() throws IOException {
-        String fixture = "lambda-secondary-type/";
         Path testModel = project.resolve("src/test/java/model");
         Path caller = testModel.resolve("Delivery.java");
-        RewriteFixtures.copy(fixture + "Delivery.java", caller);
-        RewriteFixtures.copy(fixture + "Shipping.java", project.resolve("src/main/java/model/Shipping.java"));
-        RewriteFixtures.copy("lambda-project-dependency/VoidCallback.java", testModel.resolve("Callback.java"));
+        LAMBDA_LOCAL_DELIVERY.copyTo(caller);
+        LAMBDA_LOCAL_SHIPPING.copyTo(project.resolve("src/main/java/model/Shipping.java"));
+        LAMBDA_VOID_CALLBACK.copyTo(testModel.resolve("Callback.java"));
 
         assertThat(gradle("frmtrFormat").buildAndFail().getOutput())
                 .contains("Duplicate top-level Java type model.Callback")
                 .contains("Shipping.java", "Callback.java");
-        assertThat(caller).hasBinaryContent(RewriteFixtures.read(fixture + "Delivery.java"));
+        LAMBDA_LOCAL_DELIVERY.assertUnchanged(caller);
     }
 
     @Test
@@ -191,17 +197,15 @@ final class MultilineLambdasTest {
                 java.srcDir(generateCallback)
             }
             """);
-        String fixture = "lambda-project-dependency/";
-        RewriteFixtures.copy(fixture + "Callback.java", project.resolve("templates/model/Callback.java"));
-        RewriteFixtures.copy(fixture + "input.java", javaFile);
+        LAMBDA_CALLBACK.copyTo(project.resolve("templates/model/Callback.java"));
+        LAMBDA_DEPENDENCY.copyTo(javaFile);
 
         var result = gradle("frmtrFormat").build();
 
         assertThat(result.task(":generateCallback").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
         assertThat(result.task(":compileJava")).isNull();
-        assertThat(javaFile).hasBinaryContent(RewriteFixtures.read(fixture + "expected.java"));
-        assertThat(project.resolve("build/generated/callback/model/Callback.java"))
-                .hasBinaryContent(RewriteFixtures.read(fixture + "Callback.java"));
+        LAMBDA_DEPENDENCY.assertRewritten(javaFile);
+        LAMBDA_CALLBACK.assertUnchanged(project.resolve("build/generated/callback/model/Callback.java"));
     }
 
     private GradleRunner gradle(String... arguments) {

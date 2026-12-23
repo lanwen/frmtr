@@ -1,5 +1,8 @@
 package dev.lanwen.frmtr.gradle;
 
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.COMBINED_MAIN;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.COMBINED_TEST;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.SWITCH_RULES;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -799,19 +802,18 @@ final class FrmtrGradlePluginFunctionalTest {
                 """
         );
         Path source = projectDir.resolve("src/main/java/demo/OrderStatus.java");
-        RewriteFixtures.copy("switch-rules/input.java", source);
+        SWITCH_RULES.copyTo(source);
 
         BuildResult check = gradle("frmtrCheck").buildAndFail();
         assertThat(check.getOutput()).contains("default -> {", "yield describe(");
-        assertThat(source).hasBinaryContent(RewriteFixtures.read("switch-rules/input.java"));
+        SWITCH_RULES.assertUnchanged(source);
 
         BuildResult format = gradle("frmtrFormat").build();
         assertThat(format.task(":frmtrJavaFormat").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
-        byte[] expected = RewriteFixtures.read("switch-rules/expected.java");
-        assertThat(source).hasBinaryContent(expected);
+        SWITCH_RULES.assertRewritten(source);
         assertThat(gradle("frmtrCheck").build().task(":frmtrJavaCheck").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
         gradle("frmtrFormat").build();
-        assertThat(source).hasBinaryContent(expected);
+        SWITCH_RULES.assertRewritten(source);
     }
 
     @Test
@@ -838,15 +840,15 @@ final class FrmtrGradlePluginFunctionalTest {
         );
         Path source = projectDir.resolve("src/main/java/demo/OrderStatus.java");
         Path testSource = projectDir.resolve("src/test/java/demo/OrderStatusTest.java");
-        RewriteFixtures.copy("combined-rewrites/input.java", source);
-        RewriteFixtures.copy("combined-rewrites/input-test.java", testSource);
+        COMBINED_MAIN.copyTo(source);
+        COMBINED_TEST.copyTo(testSource);
 
         BuildResult formatted = gradle("frmtrFormat").build();
         assertThat(formatted.task(":compileJava")).isNull();
         assertThat(formatted.task(":compileTestJava")).isNull();
 
-        assertThat(source).hasBinaryContent(RewriteFixtures.read("combined-rewrites/expected.java"));
-        assertThat(testSource).hasBinaryContent(RewriteFixtures.read("combined-rewrites/expected-test.java"));
+        COMBINED_MAIN.assertRewritten(source);
+        COMBINED_TEST.assertRewritten(testSource);
         assertThat(gradle("check").build().task(":frmtrJavaCheck").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
     }
 

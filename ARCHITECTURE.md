@@ -510,6 +510,7 @@ The suite is module-scoped:
 Formatter behavior is covered primarily by **golden fixtures** under `frmtr-core/src/test/resources/format/**` (with
 option-variant outputs via sidecar properties) rather than inline `Frmtr.format(...)` assertions. Conventions and
 new-rule expectations live in [docs/testing-strategy.md](docs/testing-strategy.md).
+`FixtureStructureTest` checks the format and unsupported source trees for valid fixture files and companions without running the formatter.
 
 ### Real-World Corpus Check
 

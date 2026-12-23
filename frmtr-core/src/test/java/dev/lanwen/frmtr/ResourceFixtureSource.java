@@ -43,7 +43,17 @@ public @interface ResourceFixtureSource {
 
     final class Provider implements ArgumentsProvider, AnnotationConsumer<ResourceFixtureSource> {
 
-        private static final Pattern OUTPUT_FILE = Pattern.compile("frmtr-([A-Za-z0-9][A-Za-z0-9_-]*)\\.output\\.java");
+        static final String ERROR_FILE = "error.txt";
+
+        private static final String VARIANT_PREFIX = "frmtr-";
+
+        private static final String VARIANT_PATTERN = VARIANT_PREFIX + "([A-Za-z0-9][A-Za-z0-9_-]*)";
+
+        private static final String OPTIONS_SUFFIX = ".options.properties";
+
+        private static final Pattern OUTPUT_FILE = Pattern.compile(VARIANT_PATTERN + "\\.output\\.java");
+
+        private static final Pattern OPTIONS_FILE = Pattern.compile(VARIANT_PATTERN + Pattern.quote(OPTIONS_SUFFIX));
 
         private ResourceFixtureSource source;
 
@@ -129,10 +139,10 @@ public @interface ResourceFixtureSource {
         private static Stream<String> outputResources(MatchedResources resources, Path directory) {
             try (var stream = Files.list(directory)) {
                 return stream.filter(Files::isRegularFile)
-                        .filter(output -> OUTPUT_FILE.matcher(output.getFileName().toString()).matches())
+                        .filter(output -> outputVariant(output) != null)
                         .map(output -> resourcePath(resources.rootName(), resources.root(), output)
-                                    .toString()
-                                    .replace(File.separatorChar, '/')
+                                .toString()
+                                .replace(File.separatorChar, '/')
                         )
                         .toList()
                         .stream();
@@ -173,25 +183,39 @@ public @interface ResourceFixtureSource {
                 Path input,
                 Path output
         ) {
-            String fileName = output.getFileName().toString();
-            var outputFile = OUTPUT_FILE.matcher(fileName);
-            if (outputFile.matches()) {
-                String variant = outputFile.group(1);
-                Path optionsFile = output.getParent().resolve("frmtr-" + variant + ".options.properties");
+            String variant = outputVariant(output);
+            if (variant != null) {
+                Path optionsFile = optionsFile(output.getParent(), variant);
                 FormatterOptions options = FixtureOptionsProperties.forVariant(variant, optionsFile);
-                return Stream.of(
-                    new FormatFixture(
-                        fixtureName + " @ " + variant,
-                        readString(input),
-                        readString(output),
-                        options,
-                        resourcePath(resources.rootName(), resources.root(), output)
-                                .toString()
-                                .replace(File.separatorChar, '/')
+                return Stream.of(new FormatFixture(
+                    fixtureName + " @ " + variant,
+                    readString(input),
+                    readString(output),
+                    options,
+                    resourcePath(resources.rootName(), resources.root(), output).toString().replace(
+                        File.separatorChar,
+                        '/'
                     )
-                );
+                ));
             }
             return Stream.empty();
+        }
+
+        static String outputVariant(Path output) {
+            return variant(output, OUTPUT_FILE);
+        }
+
+        static String optionsVariant(Path options) {
+            return variant(options, OPTIONS_FILE);
+        }
+
+        static Path optionsFile(Path directory, String variant) {
+            return directory.resolve(VARIANT_PREFIX + variant + OPTIONS_SUFFIX);
+        }
+
+        private static String variant(Path path, Pattern pattern) {
+            var matcher = pattern.matcher(path.getFileName().toString());
+            return matcher.matches() ? matcher.group(1) : null;
         }
 
         private Stream<UnsupportedFixture> unsupportedFixtures(MatchedResources resources) {
@@ -202,7 +226,7 @@ public @interface ResourceFixtureSource {
         }
 
         private UnsupportedFixture unsupportedFixture(MatchedResources resources, Path input) {
-            Path error = input.getParent().resolve("error.txt");
+            Path error = input.getParent().resolve(ERROR_FILE);
             String fixtureName = fixtureName(resources, input.getParent());
             if (!Files.isRegularFile(error)) {
                 throw new IllegalStateException(

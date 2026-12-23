@@ -75,6 +75,10 @@ Unsupported syntax fixtures live under top-level `unsupported/**` and are discov
 `@ResourceFixtureSource(glob = "unsupported/**/input.java")`. They must include `input.java` plus `error.txt`, and assert
 the expected formatter error for inputs the bundled JavaParser dependency cannot parse.
 
+`FixtureStructureTest` scans both source resource trees for missing companions, orphaned sidecars, invalid option values, and unexpected files, including files the input glob skips.
+The only corpus metadata file is `format/suspicious-line-width-allowlist.tsv`.
+Run the structure check on its own with `./gradlew :frmtr-core:test --tests dev.lanwen.frmtr.FixtureStructureTest`.
+
 Option-changing behavior should be covered by independent frmtr fixtures with behavior-oriented names and expected output
 files, not by compatibility metadata from another formatter. `@format` remains the public require-pragma opt-in marker.
 Active formatter ignore pragmas are `frmtr-ignore`, `frmtr-ignore-start`, and `frmtr-ignore-end`.

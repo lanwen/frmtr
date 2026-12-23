@@ -50,5 +50,5 @@ finishing.
 Run focused fixture verification after adoption:
 
 ```bash
-./gradlew :frmtr-core:test --tests dev.lanwen.frmtr.FrmtrTest
+./gradlew :frmtr-core:test --tests dev.lanwen.frmtr.FixtureStructureTest --tests dev.lanwen.frmtr.FrmtrTest
 ```

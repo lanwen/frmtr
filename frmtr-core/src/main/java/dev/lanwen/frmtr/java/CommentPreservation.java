@@ -2,7 +2,9 @@ package dev.lanwen.frmtr.java;
 
 import com.github.javaparser.JavaToken;
 import com.github.javaparser.ast.CompilationUnit;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -25,6 +27,16 @@ final class CommentPreservation {
             }
         }
         return Optional.empty();
+    }
+
+    static List<String> orderedText(CompilationUnit unit) {
+        List<String> comments = new ArrayList<>();
+        for (JavaToken token : unit.getTokenRange().orElseThrow()) {
+            if (token.getCategory().isComment()) {
+                comments.add(token.getText());
+            }
+        }
+        return comments;
     }
 
     private static String normalize(String text) {

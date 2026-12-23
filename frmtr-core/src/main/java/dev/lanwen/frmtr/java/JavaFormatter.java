@@ -28,11 +28,13 @@ import dev.lanwen.frmtr.ExplainResult;
 import dev.lanwen.frmtr.FormatterException;
 import dev.lanwen.frmtr.FormatterOptions;
 import dev.lanwen.frmtr.IndentedSource;
+import dev.lanwen.frmtr.VerifiedLayout;
 import dev.lanwen.frmtr.doc.Doc;
 import dev.lanwen.frmtr.doc.DocDebugRenderer;
 import dev.lanwen.frmtr.doc.DocExplainRenderer;
 import dev.lanwen.frmtr.doc.DocExplanation;
 import dev.lanwen.frmtr.doc.DocRenderer;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -119,6 +121,24 @@ public final class JavaFormatter {
         return formatted.output();
     }
 
+    public VerifiedLayout formatVerifiedLayout(String source) {
+        if (options.requirePragma() && !hasFormatPragma(source)) {
+            return new VerifiedLayout(source, List.of(new VerifiedLayout.Span(0, source.length())), List.of());
+        }
+        JavaParseResult input = parse(source);
+        if (input.hasParseProblems()) {
+            throw new FormatterException("Verified layout requires Java source that parses without recovery.");
+        }
+        List<VerifiedLayout.Span> protectedSpans = new ArrayList<>();
+        String output = new DocRenderer(options).renderMarked(
+            printDoc(source, input),
+            FormatterPragmas.PROTECTED_SOURCE,
+            (start, end) -> protectedSpans.add(new VerifiedLayout.Span(start, end))
+        );
+        CompilationUnit verified = assertOutputEquivalentOrThrow(input.compilationUnit(), output);
+        return new VerifiedLayout(output, protectedSpans, CommentPreservation.orderedText(verified));
+    }
+
     private FormattedSource formatSource(String source) {
         if (options.requirePragma() && !hasFormatPragma(source)) {
             return new FormattedSource(Optional.empty(), source);
@@ -140,7 +160,7 @@ public final class JavaFormatter {
      * {@link FormatterException} whose {@link FormatterException#internal()} is {@code false}, so it surfaces as a clean
      * refusal rather than an internal bug.
      */
-    void assertOutputEquivalentOrThrow(CompilationUnit inputUnit, String formatted) {
+    CompilationUnit assertOutputEquivalentOrThrow(CompilationUnit inputUnit, String formatted) {
         JavaParseResult outputResult = parse(formatted);
         if (outputResult.hasParseProblems()) {
             throw FormatterException.verifyViolation(
@@ -158,6 +178,7 @@ public final class JavaFormatter {
                 "frmtr verify: formatted output is missing a comment from the input" + location
             );
         });
+        return outputResult.compilationUnit();
     }
 
     /**

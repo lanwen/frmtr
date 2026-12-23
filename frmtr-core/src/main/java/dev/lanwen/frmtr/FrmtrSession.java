@@ -44,6 +44,11 @@ public final class FrmtrSession {
         return formatterCall(() -> formatter.formatVerified(source));
     }
 
+    /** Formats and verifies clean source, reporting the output spans that formatter pragmas protect. */
+    public VerifiedLayout formatVerifiedLayout(String source) {
+        return formatterCall(() -> formatter.formatVerifiedLayout(source));
+    }
+
     /**
      * Formats one Java source and reports each output line's structural indentation using this session's setup.
      *

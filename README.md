@@ -64,8 +64,8 @@ Available tasks:
 - `frmtrJavaCheck`: checks Java source-set files.
 - `frmtrJavaFormat`: formats Java source-set files.
 
-`frmtrJavaCheck` is cacheable and uses Gradle incremental source changes. `frmtrJavaFormat` remains
-non-cacheable because it rewrites source files in place.
+`frmtrJavaCheck` is cacheable and uses Gradle incremental source changes for formatting and switch rewrites.
+`frmtrJavaFormat` rewrites source files in place and runs whenever invoked.
 
 In a multi-project build, apply frmtr to each project that should run it. A root `apply false` declaration can keep the
 plugin version central, while normal Gradle plugin application controls which modules participate:
@@ -190,9 +190,52 @@ To format this checkout with the current formatter implementation, use the root 
 ./gradlew frmtrSelfFormat
 ```
 
-These tasks run `:frmtr-cli` from the current checkout in a single Gradle invocation. They dogfood the formatter engine, tooling runner, and CLI over this checkout while excluding `frmtr-core/src/test/resources/format`; `frmtrSelfCheck` prints unified diffs for changed files, and `frmtrSelfFormat` uses `--write --verify` so self-formatting refuses rewrites that change the AST or lose a comment. Gradle plugin behavior stays covered by `:frmtr-gradle-plugin` functional tests.
+These tasks run `:frmtr-cli` from the current checkout in a single Gradle invocation.
+They exercise the formatter engine, tooling runner, and CLI over this checkout and exclude the core formatter fixture corpora and the Gradle rewrite fixtures under `frmtr-gradle-plugin/src/test/resources/rewrites`.
+`frmtrSelfCheck` prints unified diffs for changed files.
+`frmtrSelfFormat` uses `--write --verify` so self-formatting refuses rewrites that change the AST or lose a comment.
+TestKit functional tests cover Gradle plugin behavior.
 
 Review the produced Java diff and run tests before committing it; the formatter source contains embedded Java fixtures, so self-formatting can expose formatter bugs rather than producing a purely mechanical style diff.
+
+### Optional Java rewrites
+
+Enable either rewrite to add braces when frmtr lays out a switch rule or a lambda body across multiple lines.
+Both are off by default.
+
+```kotlin
+repositories {
+    mavenCentral()
+}
+
+frmtr {
+    java {
+        rewrites {
+            braceMultilineSwitchRules()
+            braceMultilineLambdas()
+        }
+    }
+}
+```
+
+Gradle resolves OpenRewrite from the project's dependency repositories when a Java formatting task uses a rewrite.
+Switch expressions yield the original result, and switch statements enclose the original statement in a block.
+Subprojects can override an inherited rewrite with `switchRulesEnabled.set(false)` or `lambdasEnabled.set(false)` inside `rewrites`.
+Lambda rewrites use a standard UTF-8 Java source set with a classpath to decide whether to return a value or execute a statement.
+The JDK running Gradle must support the compiler release selected by `options.release` or the Java toolchain.
+If `sourceCompatibility` or `targetCompatibility` differs from the toolchain version, set `options.release` explicitly.
+Lambda attribution rejects preview features, Java modules (JPMS), and active annotation processing.
+It also rejects custom source paths or boot classpaths, custom `JavaCompile` source lists, custom javac executables, and compiler arguments that could change name or type resolution.
+Attribution prefers local Java sources over matching dependency classes.
+It also reads peer sources that javac cannot discover by package and filename, such as a secondary top-level type.
+The check rejects duplicate qualified top-level types across local source sets used together, or source roots that expose Java files outside the compile inputs.
+
+With lambda rewrites enabled, frmtr can run tasks that produce generated sources and classpath entries, including compilation in dependency projects.
+For local Java outputs on the classpath, attribution uses live sources in place of compiled classes.
+Gradle tracks these attribution inputs for `frmtrCheck`.
+
+Both tasks preserve the original file if parsing or rewrite verification fails.
+If a lambda target type or overload cannot be verified, the diagnostic includes the lambda location.
 
 ## Upgrading
 

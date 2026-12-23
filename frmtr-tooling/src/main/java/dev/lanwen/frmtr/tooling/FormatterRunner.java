@@ -57,7 +57,7 @@ public final class FormatterRunner {
             includeDiffs,
             diffRenderMode,
             progress,
-            FrmtrSession::format,
+            (session, file, source) -> session.format(source),
             false
         );
     }
@@ -90,8 +90,34 @@ public final class FormatterRunner {
             includeDiffs,
             diffRenderMode,
             progress,
-            FrmtrSession::formatVerified,
+            (session, file, source) -> session.formatVerified(source),
             true
+        );
+    }
+
+    /** Formats a source file in memory. Calls may run concurrently, each with a worker-confined session. */
+    @FunctionalInterface
+    public interface SourceFormatter {
+        String format(FrmtrSession session, Path file, String source);
+    }
+
+    public static FormatRunResult check(
+            Path displayRoot,
+            List<Path> files,
+            FormatterOptions options,
+            boolean includeDiffs,
+            FormatRunProgress progress,
+            SourceFormatter formatSource
+    ) {
+        return checkFiles(
+            displayRoot,
+            files,
+            options,
+            includeDiffs,
+            UnifiedDiffRenderer.RenderMode.PATCH,
+            progress,
+            formatSource,
+            false
         );
     }
 
@@ -102,7 +128,7 @@ public final class FormatterRunner {
             boolean includeDiffs,
             UnifiedDiffRenderer.RenderMode diffRenderMode,
             FormatRunProgress progress,
-            BiFunction<FrmtrSession, String, String> formatSource,
+            SourceFormatter formatSource,
             boolean reportOverWidth
     ) {
         return new FormatRunResult(
@@ -131,7 +157,7 @@ public final class FormatterRunner {
             FormatterOptions options,
             FormatRunProgress progress
     ) {
-        return writeFiles(displayRoot, files, options, progress, FrmtrSession::format);
+        return write(displayRoot, files, options, progress, (session, file, source) -> session.format(source));
     }
 
     /**
@@ -148,15 +174,15 @@ public final class FormatterRunner {
             FormatterOptions options,
             FormatRunProgress progress
     ) {
-        return writeFiles(displayRoot, files, options, progress, FrmtrSession::formatVerified);
+        return write(displayRoot, files, options, progress, (session, file, source) -> session.formatVerified(source));
     }
 
-    private static FormatRunResult writeFiles(
+    public static FormatRunResult write(
             Path displayRoot,
             List<Path> files,
             FormatterOptions options,
             FormatRunProgress progress,
-            BiFunction<FrmtrSession, String, String> formatSource
+            SourceFormatter formatSource
     ) {
         return new FormatRunResult(
             formatSelectedFiles(
@@ -337,13 +363,13 @@ public final class FormatterRunner {
             FormatterOptions options,
             boolean includeDiffs,
             UnifiedDiffRenderer.RenderMode diffRenderMode,
-            BiFunction<FrmtrSession, String, String> formatSource,
+            SourceFormatter formatSource,
             boolean reportOverWidth
     ) {
         Path displayPath = displayPath(displayRoot, file);
         try {
             String original = Files.readString(file, StandardCharsets.UTF_8);
-            String formatted = formatSource.apply(formatter.get(), original);
+            String formatted = formatSource.format(formatter.get(), file, original);
             // Findings describe the formatter's own rendered output, so scan `formatted` (not `original`) regardless of
             // whether the file would change. Empty unless reportOverWidth (i.e. only the --check --verify path).
             List<OverWidthLines.OverWidthLine> overWidthLines = reportOverWidth
@@ -365,12 +391,12 @@ public final class FormatterRunner {
             Path displayRoot,
             Path file,
             Supplier<FrmtrSession> formatter,
-            BiFunction<FrmtrSession, String, String> formatSource
+            SourceFormatter formatSource
     ) {
         Path displayPath = displayPath(displayRoot, file);
         try {
             String original = Files.readString(file, StandardCharsets.UTF_8);
-            String formatted = formatSource.apply(formatter.get(), original);
+            String formatted = formatSource.format(formatter.get(), file, original);
             if (formatted.equals(original)) {
                 return new FormatFileResult(file, displayPath, FormatFileStatus.UNCHANGED, "", null);
             }

@@ -1,8 +1,10 @@
 package dev.lanwen.frmtr.gradle;
 
 import dev.lanwen.frmtr.FormatterOptions;
+import dev.lanwen.frmtr.tooling.FormatRunProgress;
 import dev.lanwen.frmtr.tooling.FormatRunResult;
 import dev.lanwen.frmtr.tooling.FormatterRunFailureRenderer;
+import dev.lanwen.frmtr.tooling.FormatterRunner;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -21,9 +23,11 @@ import org.gradle.api.file.RegularFileProperty;
 import org.gradle.api.model.ObjectFactory;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
+import org.gradle.api.tasks.Classpath;
 import org.gradle.api.tasks.Input;
 import org.gradle.api.tasks.InputFiles;
 import org.gradle.api.tasks.Internal;
+import org.gradle.api.tasks.Nested;
 import org.gradle.api.tasks.Optional;
 import org.gradle.api.tasks.PathSensitive;
 import org.gradle.api.tasks.PathSensitivity;
@@ -91,6 +95,53 @@ public abstract class AbstractFrmtrJavaTask extends DefaultTask {
     @Internal
     public DirectoryProperty getProjectDirectory() {
         return projectDirectory;
+    }
+
+    @Input
+    public abstract Property<Boolean> getBraceSwitchRules();
+
+    @Input
+    public abstract Property<Boolean> getBraceLambdas();
+
+    @Input
+    @Optional
+    public String getRewriteJavaRuntime() {
+        return getBraceSwitchRules().getOrElse(false) || getBraceLambdas().getOrElse(false)
+            ? Runtime.version().toString()
+            : null;
+    }
+
+    @Classpath
+    public abstract ConfigurableFileCollection getRewriteLibraries();
+
+    @Nested
+    public abstract ListProperty<RewriteSourceSet> getRewriteSourceSets();
+
+    protected FormatRunResult runFormatter(
+            List<Path> files,
+            boolean write,
+            boolean printDiffs,
+            FormatRunProgress progress
+    ) {
+        if (!getBraceSwitchRules().getOrElse(false) && !getBraceLambdas().getOrElse(false)) {
+            return write
+                ? FormatterRunner.writeVerified(displayRoot(), files, formatterOptions(), progress)
+                : FormatterRunner.check(displayRoot(), files, formatterOptions(), printDiffs, progress);
+        }
+        try (RewriteRuntime runtime = new RewriteRuntime(getRewriteLibraries().getFiles())) {
+            var formatter = runtime.formatter(
+                getBraceSwitchRules().get(),
+                getBraceLambdas().get(),
+                getRewriteSourceSets().get()
+            );
+            FormatterOptions options = formatterOptions()
+                    .withParseErrorBehavior(FormatterOptions.ParseErrorBehavior.FAIL);
+            return write
+                ? FormatterRunner.write(displayRoot(), files, options, progress, formatter)
+                : FormatterRunner.check(displayRoot(), files, options, printDiffs, progress, formatter);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
     }
 
     protected FormatterOptions formatterOptions() {

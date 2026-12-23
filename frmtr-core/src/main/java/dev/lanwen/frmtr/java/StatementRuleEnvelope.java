@@ -102,7 +102,7 @@ final class StatementRuleEnvelope {
      */
     private Doc rawStatement(Statement statement) {
         Doc leading = comments.leadingCluster(statement);
-        return Doc.concat(leading, rawPreservedSource.rawWithoutOwnComment(statement));
+        return Doc.concat(leading, FormatterPragmas.protect(rawPreservedSource.rawWithoutOwnComment(statement)));
     }
 
     private Doc leadingComment(Statement statement, Doc trailing) {

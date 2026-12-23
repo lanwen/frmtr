@@ -3,6 +3,7 @@ package dev.lanwen.frmtr.gradle;
 import java.util.Arrays;
 import java.util.List;
 import javax.inject.Inject;
+import org.gradle.api.Action;
 import org.gradle.api.model.ObjectFactory;
 import org.gradle.api.provider.ListProperty;
 import org.gradle.api.provider.Property;
@@ -17,8 +18,11 @@ public abstract class FrmtrJavaExtension {
 
     private final Property<FrmtrJavaLanguageLevel> languageLevel;
 
+    private final FrmtrJavaRewrites rewrites;
+
     @Inject
     public FrmtrJavaExtension(ObjectFactory objects) {
+        this.rewrites = objects.newInstance(FrmtrJavaRewrites.class);
         this.includes = objects.listProperty(String.class).convention(List.of());
         this.excludes = objects.listProperty(String.class).convention(List.of());
         this.lineWidth = objects.property(Integer.class);
@@ -39,6 +43,14 @@ public abstract class FrmtrJavaExtension {
 
     public Property<FrmtrJavaLanguageLevel> getLanguageLevel() {
         return languageLevel;
+    }
+
+    public FrmtrJavaRewrites getRewrites() {
+        return rewrites;
+    }
+
+    public void rewrites(Action<? super FrmtrJavaRewrites> action) {
+        action.execute(rewrites);
     }
 
     public void include(String... patterns) {

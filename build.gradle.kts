@@ -39,7 +39,10 @@ val runtimeJavaLauncher = javaToolchains.launcherFor {
 }
 
 val frmtrSelfFixtureCorpora =
-    listOf("frmtr-core/src/test/resources/format", "frmtr-core/src/test/resources/unsupported")
+    listOf(
+        "frmtr-core/src/test/resources/format",
+        "frmtr-core/src/test/resources/unsupported",
+        "frmtr-gradle-plugin/src/test/resources/rewrites")
 
 fun TaskContainer.registerFrmtrCliTask(name: String, configure: JavaExec.() -> Unit) = register<JavaExec>(name) {
     group = "formatting"

@@ -81,7 +81,10 @@ final class BodyDeclarationRuleEnvelope {
      * leading comment that has already been claimed by the comment tracker.
      */
     private Doc rawBody(BodyDeclaration<?> declaration) {
-        return Doc.concat(comments.leading(declaration), rawPreservedSource.rawWithoutOwnComment(declaration));
+        return Doc.concat(
+            comments.leading(declaration),
+            FormatterPragmas.protect(rawPreservedSource.rawWithoutOwnComment(declaration))
+        );
     }
 
     private static void requireParsedDeclarationNode(BodyDeclaration<?> declaration) {

@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 public final class DocRenderer {
 
@@ -40,6 +41,10 @@ public final class DocRenderer {
     /** Whether the current render is accumulating {@link #lineIndents}; keeps {@link #render(Doc)} allocation-free. */
     private boolean trackLineIndents;
 
+    private String trackedLabel;
+
+    private BiConsumer<Integer, Integer> labelRange;
+
     private int column;
 
     /**
@@ -74,6 +79,18 @@ public final class DocRenderer {
      */
     public RenderedSource renderIndented(Doc doc) {
         return renderInternal(doc, true);
+    }
+
+    /** Reports output offsets for the selected label on the rendered layout path. */
+    public String renderMarked(Doc doc, String label, BiConsumer<Integer, Integer> range) {
+        trackedLabel = label;
+        labelRange = range;
+        try {
+            return render(doc);
+        } finally {
+            trackedLabel = null;
+            labelRange = null;
+        }
     }
 
     private RenderedSource renderInternal(Doc doc, boolean tracking) {
@@ -153,7 +170,15 @@ public final class DocRenderer {
                     widths
                 );
             }
-            case Doc.Label label -> render(label.doc(), indent, mode, widths);
+            case Doc.Label label -> {
+                if (labelRange != null && label.label().equals(trackedLabel)) {
+                    int start = out.length();
+                    render(label.doc(), indent, mode, widths);
+                    labelRange.accept(start, out.length());
+                } else {
+                    render(label.doc(), indent, mode, widths);
+                }
+            }
             case Doc.Reserve reserve -> {
                 int enclosing = reservedColumns;
                 reservedColumns = reserve.columns();

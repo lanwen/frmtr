@@ -1,5 +1,8 @@
 package dev.lanwen.frmtr.gradle;
 
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.COMBINED_MAIN;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.COMBINED_TEST;
+import static dev.lanwen.frmtr.gradle.RewriteFixtures.SWITCH_RULES;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -776,6 +779,77 @@ final class FrmtrGradlePluginFunctionalTest {
 
         assertThat(result.task(":frmtrJavaFormat").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
         assertThat(read("src/main/java/demo/SwitchDemo.java")).contains("yield new Created(cmd.id());");
+    }
+
+    @Test
+    void checksAndFormatsMultilineSwitchRulesWhenEnabled() throws IOException {
+        writeSettings();
+        writeBuildFile(
+            """
+                plugins {
+                    java
+                    id("dev.lanwen.frmtr")
+                }
+
+                repositories { mavenCentral() }
+
+                frmtr {
+                    java {
+                        lineWidth.set(70)
+                        rewrites { braceMultilineSwitchRules() }
+                    }
+                }
+                """
+        );
+        Path source = projectDir.resolve("src/main/java/demo/OrderStatus.java");
+        SWITCH_RULES.copyTo(source);
+
+        BuildResult check = gradle("frmtrCheck").buildAndFail();
+        assertThat(check.getOutput()).contains("default -> {", "yield describe(");
+        SWITCH_RULES.assertUnchanged(source);
+
+        BuildResult format = gradle("frmtrFormat").build();
+        assertThat(format.task(":frmtrJavaFormat").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
+        SWITCH_RULES.assertRewritten(source);
+        assertThat(gradle("frmtrCheck").build().task(":frmtrJavaCheck").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
+        gradle("frmtrFormat").build();
+        SWITCH_RULES.assertRewritten(source);
+    }
+
+    @Test
+    void appliesBothRewritesAndPreservesFormatterDisabledSource() throws IOException {
+        writeSettings();
+        writeBuildFile(
+            """
+                plugins {
+                    java
+                    id("dev.lanwen.frmtr")
+                }
+                repositories { mavenCentral() }
+                tasks.test { failOnNoDiscoveredTests.set(false) }
+                frmtr {
+                    java {
+                        lineWidth.set(70)
+                        rewrites {
+                            braceMultilineSwitchRules()
+                            braceMultilineLambdas()
+                        }
+                    }
+                }
+                """
+        );
+        Path source = projectDir.resolve("src/main/java/demo/OrderStatus.java");
+        Path testSource = projectDir.resolve("src/test/java/demo/OrderStatusTest.java");
+        COMBINED_MAIN.copyTo(source);
+        COMBINED_TEST.copyTo(testSource);
+
+        BuildResult formatted = gradle("frmtrFormat").build();
+        assertThat(formatted.task(":compileJava")).isNull();
+        assertThat(formatted.task(":compileTestJava")).isNull();
+
+        COMBINED_MAIN.assertRewritten(source);
+        COMBINED_TEST.assertRewritten(testSource);
+        assertThat(gradle("check").build().task(":frmtrJavaCheck").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
     }
 
     private GradleRunner gradle(String... arguments) {

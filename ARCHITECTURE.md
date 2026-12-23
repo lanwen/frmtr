@@ -141,6 +141,8 @@ The public surface is deliberately small and lives at the root of `frmtr-core`:
   IR dump), and `session(...)`. Each has a `FormatterOptions` overload.
 - **`FrmtrSession`** — wraps one configured engine for sequential reuse when formatting many sources with identical
   options; explicitly *not* thread-safe.
+  `formatVerifiedLayout` verifies clean input and exposes the formatted text, raw-passed output spans, and ordered comment tokens through `VerifiedLayout`.
+  Each span uses half-open UTF-16 offsets into the formatted text.
 - **`FormatterOptions`** — the single formatter-wide policy record (canonical constructor, `defaults()`, focused
   withers). It covers line width, indentation, line ending / trailing newline, raw-region trailing whitespace,
   require-pragma gating, single-parameter lambda parentheses, broken-binary-operator placement, parse-error behavior,
@@ -474,12 +476,26 @@ Ordered final diagnostics and diffs remain lifecycle output assembled from `Form
 
 Applying the plugin creates project-local `frmtrCheck` / `frmtrFormat` lifecycle tasks and an extension for that
 project only — no recursive application or root aggregation. Multi-project runs rely on Gradle's normal task-selector
-behavior (`--continue` lets modules report independently). When the Java plugin is present, Java formatting is enabled
-by convention over one canonical file collection (source sets plus filters, build dir excluded, no implicit dependency
-on source-generation tasks). Check tasks are cacheable verification tasks; format tasks stay non-cacheable because they
-rewrite sources in place.
+behavior (`--continue` lets modules report independently).
+When the Java plugin is present, Java formatting is enabled by convention over one canonical file collection that applies source-set filters and excludes the build directory.
+Default formatting selects source files without scheduling source-generation tasks.
+Check tasks are cacheable verification tasks.
+Format tasks stay non-cacheable because they rewrite sources in place.
 For cleanly parsed input, the Java format task uses verified formatting and refuses to write a file when its output changes the AST or loses a comment.
 Parser level is a semantic DSL value mapped into `FormatterOptions.JavaLanguageLevel`.
+
+Java rewrites are opt-in through the Gradle DSL and use an isolated OpenRewrite parser resolved only for enabled tasks.
+The core and CLI classpaths have no OpenRewrite dependencies.
+The tooling runner supplies each worker's formatter session and source path to the same in-memory callback for check and format.
+The callback verifies the initial layout and uses one OpenRewrite tree per source version to locate switch and lambda edits.
+Verified layouts report raw-passed spans from the formatter's pragma traversal and lexical comments from the output verification parse.
+The callback checks those spans and comments against the final layout and verifies stability before returning a result.
+Lambda attribution validates the compiler settings for ordinary Java classpath builds and uses javac from the Gradle JVM at the selected release.
+Gradle runs classpath and source producers needed for attribution, including compilation in dependency projects, while local Java output directories are replaced with the corresponding live source roots.
+A declaration index checks for duplicate qualified top-level types across the source sets used by each compiler context.
+Ordinary source lookup prefers live source over classpath entries, and any source file that declares types javac cannot find by filename is snapshotted and passed as a compilation unit.
+Each set of source roots must expose the same Java files as its corresponding Gradle compile inputs.
+Gradle tracks rewrite flags, parser dependencies, and lambda attribution inputs, and rechecks the selected source sets when lambda inputs change.
 
 ## Native Binary
 
@@ -504,6 +520,8 @@ The suite is module-scoped:
 - **`:frmtr-cli`** — selectors, discovery, ignore handling, stream modes, summaries, diagnostics, option validation,
   exit codes.
 - **`:frmtr-gradle-plugin`** — TestKit functional coverage for task registration, defaults, lifecycle, progress logging, filters, and language-level inference.
+  Rewrite tests share typed source and expected output declarations and compare complete files under `src/test/resources/rewrites`.
+  The coverage workflow runs a structural check for missing and undeclared rewrite files.
 - **`:frmtr-native-image-support`** / **`:frmtr-cli:nativeTest`** — reflection-registration coverage and explicit
   native-image compatibility checks.
 

@@ -1,0 +1,1 @@
+src/test/resources/rewrites/**/*.java text eol=lf
